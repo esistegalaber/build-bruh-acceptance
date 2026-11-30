@@ -1,7 +1,7 @@
 -- Test data for the acceptance tests. support/database.ts runs this file before every test.
--- Copied from build-bro-api's src/test/resources/testdata.sql at 035de81a2a9dc6fc295eb66e7a001afc35688062
--- (build-bro-acceptance#14). This repo owns the copy from then on: it doesn't follow changes to the API's file.
--- A table added in a build-bro-api migration must be added to the delete list below (FK-safe order);
+-- Copied from build-bruh-api's src/test/resources/testdata.sql at 035de81a2a9dc6fc295eb66e7a001afc35688062
+-- (build-bruh-acceptance#14). This repo owns the copy from then on: it doesn't follow changes to the API's file.
+-- A table added in a build-bruh-api migration must be added to the delete list below (FK-safe order);
 -- resetDatabase() fails until it is.
 -- noinspection SqlWithoutWhereForFile
 

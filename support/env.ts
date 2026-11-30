@@ -17,10 +17,10 @@ const variable = (name: string): string | undefined => process.env[name] || unde
 export const env = {
   /** The images `npm test` runs: any reference, a registry one (always pulled) or a local one. */
   get apiImage(): string {
-    return variable('API_IMAGE') ?? 'ghcr.io/esistegalaber/build-bro-api:main'
+    return variable('API_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-api:main'
   },
   get uiImage(): string {
-    return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bro-ui:main'
+    return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
   },
 
   /** Where the browser opens the app: the UI container, or the UI's `npm start` (which proxies `/api`). */
@@ -45,6 +45,6 @@ export const env = {
       database: variable('DB_NAME') ?? 'build_bruh',
     }
   },
-  /** This repo's own test data (build-bro-acceptance#14), not build-bro-api's copy. */
+  /** This repo's own test data (build-bruh-acceptance#14), not build-bruh-api's copy. */
   testDataSql: path.resolve(import.meta.dirname, '..', 'data', 'testdata.sql'),
 }

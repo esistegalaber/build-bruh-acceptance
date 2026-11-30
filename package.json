@@ -1,5 +1,5 @@
 {
-  "name": "build-bro-acceptance",
+  "name": "build-bruh-acceptance",
   "version": "0.1.0",
   "description": "Acceptance tests for Build Bruh: Playwright against a live API and UI",
   "private": true,

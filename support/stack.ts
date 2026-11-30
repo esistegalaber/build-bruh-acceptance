@@ -19,7 +19,7 @@ import {
 import {env, stackEnv} from './env'
 
 const MARIADB_IMAGE = 'mariadb:10.10'
-/** The images are amd64 only (build-bro-api#28, build-bro-ui#86); on Apple Silicon they run emulated. */
+/** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
 const PLATFORM = 'linux/amd64'
 /** Pulling, plus the API's start (Flyway) under emulation on Apple Silicon. */
 const STARTUP_TIMEOUT_MS = 240_000
@@ -65,7 +65,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
         SPRING_DATASOURCE_PASSWORD: env.db.password,
       })
       .withExposedPorts(8080)
-      // Ready once Flyway has migrated and the database answers (build-bro-api#24)
+      // Ready once Flyway has migrated and the database answers (build-bruh-api#24)
       .withWaitStrategy(Wait.forHttp('/actuator/health/readiness', 8080).forStatusCode(200))
       .start()
     started.push(api)
@@ -92,7 +92,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
 
 /**
  * A container from the API's or the UI's image. Registry references (`ghcr.io/...`) are always pulled,
- * because tags like `main` move; local ones (`build-bro-ui:dev`) are used as they are. Its log goes to
+ * because tags like `main` move; local ones (`build-bruh-ui:dev`) are used as they are. Its log goes to
  * container-logs/<name>.log, which also explains a container that never gets ready.
  */
 function fromImage(image: string, name: string): GenericContainer {

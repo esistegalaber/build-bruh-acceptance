@@ -1,6 +1,6 @@
-# CLAUDE.md: build-bro-acceptance
+# CLAUDE.md: build-bruh-acceptance
 
-Acceptance tests for Build Bruh: Playwright (TypeScript) against a live build-bro-api and build-bro-ui.
+Acceptance tests for Build Bruh: Playwright (TypeScript) against a live build-bruh-api and build-bruh-ui.
 `npm test` runs against their published Docker images (#16), `npm run test:dev` against dev servers that
 already run. The README has the setup and the environment variables (`API_IMAGE`, `UI_IMAGE`, `DB_*`).
 
@@ -62,13 +62,13 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   database the dev API uses** (by default the local `build_bruh`): ask before running it for the user.
 - Tests are user journeys through the UI. Locate elements by role, label or text, not CSS classes. Where
   that isn't enough, `getByTestId()` finds the UI's `data-testid` attributes (Playwright's default).
-  When the UI lacks any handle, add one in build-bro-ui (separate PR); better a role or label than a test ID.
+  When the UI lacks any handle, add one in build-bruh-ui (separate PR); better a role or label than a test ID.
 - Icons are ligature text (`material-icons`), so an element's text includes icon names
   (`inventory_290Builds`). Match exact child texts rather than `toContainText` on a whole card.
-- **This repo owns `data/testdata.sql`** (#14). It was copied from build-bro-api's
+- **This repo owns `data/testdata.sql`** (#14). It was copied from build-bruh-api's
   `src/test/resources/testdata.sql` (the header names the commit) and doesn't follow changes to that
-  file; don't sync it. Change it when a build-bro-api migration breaks it or a story needs other data.
-  A table added in build-bro-api must be added to its delete list in FK-safe order; the reset fails
+  file; don't sync it. Change it when a build-bruh-api migration breaks it or a story needs other data.
+  A table added in build-bruh-api must be added to its delete list in FK-safe order; the reset fails
   until it is. A test that needs other data can also create it through the `api` fixture or the UI.
 - `workers: 1` and `fullyParallel: false` stay until there is a database per worker: a reset deletes
   every table, so a second worker would lose its data mid-test.
