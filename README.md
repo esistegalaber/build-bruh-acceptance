@@ -1,8 +1,8 @@
-# build-bro-acceptance
+# build-bruh-acceptance
 
 Acceptance tests for Build Bruh. [Playwright](https://playwright.dev) drives a real browser against a
-live [build-bro-api](https://github.com/esistegalaber/build-bro-api) and
-[build-bro-ui](https://github.com/esistegalaber/build-bro-ui), the way a user would.
+live [build-bruh-api](https://github.com/esistegalaber/build-bruh-api) and
+[build-bruh-ui](https://github.com/esistegalaber/build-bruh-ui), the way a user would.
 
 ## Running
 
@@ -41,13 +41,13 @@ the workspace `run-stack` skill), use `npm run test:dev`. That starts nothing.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `API_IMAGE` | `ghcr.io/esistegalaber/build-bro-api:main` | The API image `npm test` runs |
-| `UI_IMAGE` | `ghcr.io/esistegalaber/build-bro-ui:main` | The UI image `npm test` runs |
+| `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
+| `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
 | `DB_HOST`, `DB_PORT` | `localhost`, `3306` | `test:dev` only: the dev API's database, for the reset |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
 
 Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`), a pull request
-(`:pr-42`, while the PR is open) or an image you built yourself (`build-bro-ui:dev`). Registry references
+(`:pr-42`, while the PR is open) or an image you built yourself (`build-bruh-ui:dev`). Registry references
 (`ghcr.io/...`) are pulled on every run, because tags like `main` move; local ones are used as they are.
 
 ## Writing tests
@@ -60,9 +60,9 @@ Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc
 - Every test starts from `data/testdata.sql`: an automatic fixture resets the database before
   each test. Tests may create, change or delete any data, including baseline rows, and don't clean up
   afterwards. Fixed names are fine. Never assert on IDs the API generates.
-- `data/testdata.sql` belongs to this repo. It was copied from build-bro-api's
+- `data/testdata.sql` belongs to this repo. It was copied from build-bruh-api's
   `src/test/resources/testdata.sql` (the header names the commit) and doesn't follow changes to that file.
-  A table added in a build-bro-api migration must be added to its delete list (FK-safe order): until it
+  A table added in a build-bruh-api migration must be added to its delete list (FK-safe order): until it
   is, the reset fails with `testdata.sql doesn't empty: <table>`.
 - The tests run one at a time (`workers: 1`) until there is a database per worker.
 - Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
@@ -76,13 +76,13 @@ and one for the UI, e.g. `pr-42`). The job summary names the images and their di
 
 ## Testing API and UI changes together
 
-To check that changes in build-bro-api and build-bro-ui work together before they are merged, run the suite
+To check that changes in build-bruh-api and build-bruh-ui work together before they are merged, run the suite
 against the images of their pull requests. Each open PR has an image tagged `pr-<N>`.
 
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
 ```bash
-gh workflow run build.yml -R esistegalaber/build-bro-acceptance -f api_tag=pr-42 -f ui_tag=pr-17
+gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=pr-42 -f ui_tag=pr-17
 ```
 
 Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the two tags. Leave one at `main` to test a single
@@ -91,7 +91,7 @@ PR against the other project's `main`.
 **Locally:**
 
 ```bash
-API_IMAGE=ghcr.io/esistegalaber/build-bro-api:pr-42 UI_IMAGE=ghcr.io/esistegalaber/build-bro-ui:pr-17 npm test
+API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:pr-42 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:pr-17 npm test
 ```
 
 Which states can be tested:
@@ -106,4 +106,4 @@ Which states can be tested:
 A branch without a PR has no image, so open a PR (a draft is enough) to test it. PRs from Dependabot and from
 forks get no published image either: their CI builds and checks it, but has no token to push it.
 
-Locally you can also build an image yourself and pass its name, e.g. `UI_IMAGE=build-bro-ui:dev npm test`.
+Locally you can also build an image yourself and pass its name, e.g. `UI_IMAGE=build-bruh-ui:dev npm test`.

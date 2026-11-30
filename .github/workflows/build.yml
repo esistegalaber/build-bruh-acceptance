@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       api_tag:
-        description: 'build-bro-api image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
+        description: 'build-bruh-api image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
         default: main
       ui_tag:
-        description: 'build-bro-ui image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
+        description: 'build-bruh-ui image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
         default: main
   # Nightly, to catch breaking changes merged into the API or the UI
   schedule:
@@ -31,8 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      API_IMAGE: ghcr.io/esistegalaber/build-bro-api:${{ inputs.api_tag || 'main' }}
-      UI_IMAGE: ghcr.io/esistegalaber/build-bro-ui:${{ inputs.ui_tag || 'main' }}
+      API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}
+      UI_IMAGE: ghcr.io/esistegalaber/build-bruh-ui:${{ inputs.ui_tag || 'main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

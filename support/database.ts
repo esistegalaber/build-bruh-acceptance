@@ -29,7 +29,7 @@ export async function resetDatabase(connection: Connection): Promise<void> {
 
 /**
  * Fails when a table in the schema has no `delete from` in testdata.sql. Such a table (for example one
- * a new build-bro-api migration adds) would keep the rows tests create, and a later test would see them.
+ * a new build-bruh-api migration adds) would keep the rows tests create, and a later test would see them.
  */
 async function assertEmptiesAllTables(connection: Connection, sql: string): Promise<void> {
   const rows: {name: string}[] = await connection.query(
