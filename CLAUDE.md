@@ -19,7 +19,7 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
 ## How it works
 
 - `support/stack.ts`: Playwright's `globalSetup` (its returned function is the teardown). With Testcontainers
-  it starts `mariadb:10.10`, the API (`API_IMAGE`) and the UI (`UI_IMAGE`, `BUILDZ_API=api`) on their own
+  it starts `mariadb:12.3`, the API (`API_IMAGE`) and the UI (`UI_IMAGE`, `BUILDZ_API=api`) on their own
   Docker network, on random host ports. Ready means the API's `/actuator/health/readiness` and the UI's `/`
   answer 200. The images are amd64 only, requested as `linux/amd64` (emulated on Apple Silicon, so the
   startup timeout is generous). Registry references are always pulled (`main` moves), local ones never. It
