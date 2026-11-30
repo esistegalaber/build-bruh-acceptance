@@ -19,8 +19,8 @@ it tests, with their digests; the API's and the UI's logs go to `container-logs/
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
-To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`, e.g. via
-the workspace `run-stack` skill), use `npm run test:dev`. That starts nothing.
+To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
+use `npm run test:dev`. That starts nothing.
 
 > **`npm run test:dev` resets the database the dev API uses: by default the local `build_bruh`, all of whose
 > data it deletes.**
