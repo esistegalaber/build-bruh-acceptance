@@ -18,7 +18,7 @@ import {
 } from 'testcontainers'
 import {env, stackEnv} from './env'
 
-const MARIADB_IMAGE = 'mariadb:10.10'
+const MARIADB_IMAGE = 'mariadb:12.3'
 /** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
 const PLATFORM = 'linux/amd64'
 /** Pulling, plus the API's start (Flyway) under emulation on Apple Silicon. */
