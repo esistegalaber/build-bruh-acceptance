@@ -2,7 +2,7 @@
 // stops it afterwards (the returned function is Playwright's teardown). `STACK=dev` (`npm run test:dev`)
 // skips all of this: the tests then use the dev servers that already run (support/env.ts).
 //
-// The database (MariaDB or MySQL, picked by TEST_DB), the API and the UI run on their own Docker network,
+// The database (MariaDB, MySQL or PostgreSQL, picked by TEST_DB), the API and the UI run on their own Docker network,
 // mapped to random host ports, so a run never collides with a running dev stack or a second run. The URLs and
 // the database port reach the tests through process.env: Playwright starts the workers after globalSetup, so
 // they inherit them.
@@ -26,27 +26,57 @@ import {env, stackEnv, type TestDb} from './env'
 interface Database {
   name: string
   image: string
-  /** The prefix of the image's environment variables: `<prefix>_DATABASE`, `_USER`, `_PASSWORD`, `_ROOT_PASSWORD` */
-  envPrefix: string
-  healthCheck: string[]
+  /** The image's environment variables, from the database settings (`env.db`) */
+  environment(db: Settings): Record<string, string>
+  /** The health check's command, without `CMD` */
+  healthCheck(db: Settings): string[]
+  /** The port the database listens on inside the network (the API's URL, the mapped host port) */
+  port: number
   jdbcScheme: string
 }
+
+type Settings = typeof env.db
+
+/** The environment of the MariaDB and MySQL images, which differ only in the prefix. */
+const mysqlFamilyEnvironment =
+  (prefix: string) =>
+  (db: Settings): Record<string, string> => ({
+    [`${prefix}_DATABASE`]: db.database,
+    [`${prefix}_USER`]: db.user,
+    [`${prefix}_PASSWORD`]: db.password,
+    [`${prefix}_ROOT_PASSWORD`]: db.password,
+  })
 
 const DATABASES: Record<TestDb, Database> = {
   mariadb: {
     name: 'MariaDB',
     image: 'mariadb:12.3',
-    envPrefix: 'MARIADB',
-    healthCheck: ['healthcheck.sh', '--connect', '--innodb_initialized'],
+    environment: mysqlFamilyEnvironment('MARIADB'),
+    healthCheck: () => ['healthcheck.sh', '--connect', '--innodb_initialized'],
+    port: 3306,
     jdbcScheme: 'jdbc:mariadb',
   },
   mysql: {
     name: 'MySQL',
     image: 'mysql:9.7',
-    envPrefix: 'MYSQL',
+    environment: mysqlFamilyEnvironment('MYSQL'),
     // No credentials: it succeeds once the server accepts TCP, which the image's init (no networking) never does
-    healthCheck: ['mysqladmin', 'ping', '-h', '127.0.0.1', '--silent'],
+    healthCheck: () => ['mysqladmin', 'ping', '-h', '127.0.0.1', '--silent'],
+    port: 3306,
     jdbcScheme: 'jdbc:mysql',
+  },
+  postgresql: {
+    name: 'PostgreSQL',
+    image: 'postgres:19',
+    environment: db => ({
+      POSTGRES_DB: db.database,
+      POSTGRES_USER: db.user,
+      POSTGRES_PASSWORD: db.password,
+    }),
+    // Over TCP (-h): the image's init server listens on a socket only, so it doesn't count as ready
+    healthCheck: db => ['pg_isready', '-h', '127.0.0.1', '-U', db.user, '-d', db.database],
+    port: 5432,
+    jdbcScheme: 'jdbc:postgresql',
   },
 }
 /** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
@@ -72,15 +102,10 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     const db = await new GenericContainer(database.image)
       .withNetwork(network)
       .withNetworkAliases('db')
-      .withEnvironment({
-        [`${database.envPrefix}_DATABASE`]: env.db.database,
-        [`${database.envPrefix}_USER`]: env.db.user,
-        [`${database.envPrefix}_PASSWORD`]: env.db.password,
-        [`${database.envPrefix}_ROOT_PASSWORD`]: env.db.password,
-      })
-      .withExposedPorts(3306)
+      .withEnvironment(database.environment(env.db))
+      .withExposedPorts(database.port)
       .withHealthCheck({
-        test: ['CMD', ...database.healthCheck],
+        test: ['CMD', ...database.healthCheck(env.db)],
         interval: 1_000,
         retries: 60,
       })
@@ -92,7 +117,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
       .withNetwork(network)
       .withNetworkAliases('api')
       .withEnvironment({
-        SPRING_DATASOURCE_URL: `${database.jdbcScheme}://db:3306/${env.db.database}`,
+        SPRING_DATASOURCE_URL: `${database.jdbcScheme}://db:${database.port}/${env.db.database}`,
         SPRING_DATASOURCE_USERNAME: env.db.user,
         SPRING_DATASOURCE_PASSWORD: env.db.password,
       })
@@ -113,7 +138,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     process.env[stackEnv.baseUrl] = `http://${ui.getHost()}:${ui.getMappedPort(8080)}`
     process.env[stackEnv.apiUrl] = `http://${api.getHost()}:${api.getMappedPort(8080)}`
     process.env[stackEnv.dbHost] = db.getHost()
-    process.env[stackEnv.dbPort] = String(db.getMappedPort(3306))
+    process.env[stackEnv.dbPort] = String(db.getMappedPort(database.port))
     reportImages(database)
   } catch (error) {
     await stop(started)

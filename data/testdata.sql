@@ -3,6 +3,9 @@
 -- (build-bruh-acceptance#14). This repo owns the copy from then on: it doesn't follow changes to the API's file.
 -- A table added in a build-bruh-api migration must be added to the delete list below (FK-safe order);
 -- resetDatabase() fails until it is.
+-- The file must run on MariaDB, MySQL and PostgreSQL alike (build-bruh-acceptance#32): no backticks, true/false
+-- for booleans, INTERVAL '<n>' DAY. On PostgreSQL resetDatabase() runs a TRUNCATE ... CASCADE of all tables and
+-- resets the identity sequences around this file; the deletes below still serve MariaDB and MySQL.
 -- noinspection SqlWithoutWhereForFile
 
 delete
@@ -50,7 +53,7 @@ VALUES (1, 'main', 10, 'backend'),
        (8, 'next', 10, 'backoffice'),
        (9, 'feature/feature-backoffice', 10, 'backoffice');
 
-INSERT INTO `build` (`id`, `branch`, `build_number`, `project`)
+INSERT INTO build (id, branch, build_number, project)
 VALUES (21, 'feature-backend', 1, 'backend'),
        (22, 'feature-backend', 2, 'backend'),
        (23, 'feature-backend', 3, 'backend'),
@@ -142,7 +145,7 @@ VALUES (21, 'feature-backend', 1, 'backend'),
        (49, 'next', 9, 'frontend'),
        (50, 'next', 10, 'frontend');
 
-INSERT INTO `build_label` (`id`, `label_key`, `label_value`, `build_id`)
+INSERT INTO build_label (id, label_key, label_value, build_id)
 VALUES (1, 'integration-test', 'ok', 1),
        (2, 'jenkins-build', 'http://my-jenkins/5b13db47-0fd7-4d86-b305-b44267b2502d', 1),
        (3, 'revision', '8760f3516abcfa33f62a7e2c26c077d87725b27e9958de75478fbfe8078d8a8e', 1),
@@ -433,26 +436,26 @@ INSERT INTO build_set_template (id, name)
 VALUES (3, 'Environment of StageServer');
 
 INSERT INTO project(id, name, active)
-VALUES (1, 'backend', 1),
-       (2, 'backoffice', 1),
-       (3, 'frontend', 1),
-       (4, 'abandoned', 0);
+VALUES (1, 'backend', true),
+       (2, 'backoffice', true),
+       (3, 'frontend', true),
+       (4, 'abandoned', false);
 
 INSERT INTO branch(id, name, project_id, active)
-VALUES (1, 'main', 1, 1),
-       (2, 'next', 1, 1),
-       (3, 'feature-backend', 1, 1),
-       (4, 'merged-feature-backend', 1, 0),
-       (5, 'main', 3, 1),
-       (6, 'next', 3, 1),
-       (7, 'feature-frontend', 3, 1),
-       (8, 'merged-feature-frontend', 3, 0),
-       (9, 'main', 2, 1),
-       (10, 'next', 2, 1),
-       (11, 'feature-backoffice', 2, 1),
-       (12, 'merged-feature-backoffice', 2, 0),
-       (13, 'main', 4, 1),
-       (14, 'merged', 4, 0);
+VALUES (1, 'main', 1, true),
+       (2, 'next', 1, true),
+       (3, 'feature-backend', 1, true),
+       (4, 'merged-feature-backend', 1, false),
+       (5, 'main', 3, true),
+       (6, 'next', 3, true),
+       (7, 'feature-frontend', 3, true),
+       (8, 'merged-feature-frontend', 3, false),
+       (9, 'main', 2, true),
+       (10, 'next', 2, true),
+       (11, 'feature-backoffice', 2, true),
+       (12, 'merged-feature-backoffice', 2, false),
+       (13, 'main', 4, true),
+       (14, 'merged', 4, false);
 
 INSERT INTO server(id, name, nick_name, description)
 VALUES (1, 'testserver', 'Tester', 'Main Testing Server'),
@@ -460,27 +463,27 @@ VALUES (1, 'testserver', 'Tester', 'Main Testing Server'),
        (3, 'prod-1', 'Prod', 'Prod-1');
 
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (1, NOW() - INTERVAL 1 DAY, 1);
+VALUES (1, NOW() - INTERVAL '1' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (2, NOW() - INTERVAL 2 DAY, 1);
+VALUES (2, NOW() - INTERVAL '2' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (3, NOW() - INTERVAL 3 DAY, 1);
+VALUES (3, NOW() - INTERVAL '3' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (4, NOW() - INTERVAL 4 DAY, 1);
+VALUES (4, NOW() - INTERVAL '4' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (5, NOW() - INTERVAL 5 DAY, 2);
+VALUES (5, NOW() - INTERVAL '5' DAY, 2);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (6, NOW() - INTERVAL 6 DAY, 1);
+VALUES (6, NOW() - INTERVAL '6' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (7, NOW() - INTERVAL 7 DAY, 1);
+VALUES (7, NOW() - INTERVAL '7' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (8, NOW() - INTERVAL 8 DAY, 1);
+VALUES (8, NOW() - INTERVAL '8' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (9, NOW() - INTERVAL 9 DAY, 1);
+VALUES (9, NOW() - INTERVAL '9' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (10, NOW() - INTERVAL 10 DAY, 1);
+VALUES (10, NOW() - INTERVAL '10' DAY, 1);
 INSERT INTO deployment(id, deployed_at, server_id)
-VALUES (11, NOW() - INTERVAL 11 DAY, 1);
+VALUES (11, NOW() - INTERVAL '11' DAY, 1);
 
 INSERT INTO deployed_builds(deployment_id, build_id)
 VALUES (1, 10),
@@ -527,9 +530,9 @@ VALUES (1, 'part-of-build-set', 'main', 1),
 
 -- label definitions (issue #7); 'part-of-build-set' stays undefined
 insert into label_definition (id, label_key, display_name, description, applies_to_build, applies_to_deployment, label_type, pattern, style)
-values (1, 'integration-test', 'Integration test', 'Outcome of the integration test suite', 1, 0, 'ENUM', null, null),
-       (2, 'jenkins-build', 'Jenkins build', 'The Jenkins job run that produced the build', 1, 0, 'URL', null, 'INFO'),
-       (3, 'revision', 'Revision', 'Commit hash the build was made from', 1, 0, 'REGEX', '[0-9a-f]{64}', null);
+values (1, 'integration-test', 'Integration test', 'Outcome of the integration test suite', true, false, 'ENUM', null, null),
+       (2, 'jenkins-build', 'Jenkins build', 'The Jenkins job run that produced the build', true, false, 'URL', null, 'INFO'),
+       (3, 'revision', 'Revision', 'Commit hash the build was made from', true, false, 'REGEX', '[0-9a-f]{64}', null);
 
 insert into label_definition_allowed_value (label_definition_id, position, label_value)
 values (1, 0, 'ok'),

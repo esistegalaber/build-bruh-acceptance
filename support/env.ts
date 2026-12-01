@@ -15,7 +15,7 @@ export const stackEnv = {
 const variable = (name: string): string | undefined => process.env[name] || undefined
 
 /** The databases `npm test` can run on (TEST_DB). The first is the default. */
-export const testDbs = ['mariadb', 'mysql'] as const
+export const testDbs = ['mariadb', 'mysql', 'postgresql'] as const
 export type TestDb = (typeof testDbs)[number]
 
 export const env = {
@@ -27,7 +27,7 @@ export const env = {
     return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
   },
 
-  /** The database `npm test` runs on: `mariadb` (default) or `mysql` (TEST_DB). Throws on any other value. */
+  /** The database `npm test` runs on: `mariadb` (default), `mysql` or `postgresql` (TEST_DB). Throws on any other value. */
   get testDb(): TestDb {
     const value = variable('TEST_DB') ?? testDbs[0]
     const known = testDbs.find(db => db === value)
@@ -47,7 +47,7 @@ export const env = {
   },
 
   /**
-   * The API's database, reset to `testDataSql` before every test: the throwaway MariaDB or MySQL container, or with
+   * The API's database, reset to `testDataSql` before every test: the throwaway MariaDB, MySQL or PostgreSQL container, or with
    * `test:dev` the local `build_bruh` (DB_*), which the dev API reads too.
    */
   get db() {

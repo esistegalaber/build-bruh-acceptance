@@ -12,7 +12,7 @@ Needs Node (`.nvmrc`) and Docker. No checkouts of the other projects, no JDK.
 2. `npm test`
 
 `npm test` starts the published images of the API and the UI (`main` by default) and a throwaway database
-(MariaDB 12.3 by default, MySQL 9.7 with `TEST_DB=mysql`) with
+(MariaDB 12.3 by default, MySQL 9.7 with `TEST_DB=mysql`, PostgreSQL 19 with `TEST_DB=postgresql`) with
 [Testcontainers](https://node.testcontainers.org), on random ports, and runs the tests in Chromium. Before
 **each** test it resets that database to this repo's `data/testdata.sql`. Afterwards the containers are
 removed. Your local database and any dev servers you run are not touched. At the start it prints which images
@@ -20,12 +20,13 @@ it tests, with their digests; the API's and the UI's logs go to `container-logs/
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
-To run on MySQL instead of MariaDB: `TEST_DB=mysql npm test`. CI runs the suite on both, in the jobs
-`Acceptance tests (mariadb)` and `Acceptance tests (mysql)`.
+To run on MySQL or PostgreSQL instead of MariaDB: `TEST_DB=mysql npm test` or `TEST_DB=postgresql npm test`. CI
+runs the suite on all three, in the jobs `Acceptance tests (mariadb)`, `Acceptance tests (mysql)` and
+`Acceptance tests (postgresql)`.
 
 To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
 use `npm run test:dev`. That starts nothing and ignores `TEST_DB`: it resets whatever database `DB_HOST` and
-`DB_PORT` point at, MariaDB or MySQL alike. The test that checks which database runs (`tests/stack/`)
+`DB_PORT` point at, MariaDB or MySQL alike (not PostgreSQL: it always uses the `mariadb` driver). The test that checks which database runs (`tests/stack/`)
 still compares it with `TEST_DB`, so set it to match your local database, e.g. `TEST_DB=mysql npm run
 test:dev` against a local MySQL 9.7.
 
@@ -50,7 +51,7 @@ test:dev` against a local MySQL 9.7.
 |---|---|---|
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
-| `TEST_DB` | `mariadb` | The throwaway database `npm test` runs on: `mariadb` (`mariadb:12.3`) or `mysql` (`mysql:9.7`). Any other value stops the run. `test:dev` ignores it |
+| `TEST_DB` | `mariadb` | The throwaway database `npm test` runs on: `mariadb` (`mariadb:12.3`), `mysql` (`mysql:9.7`) or `postgresql` (`postgres:19`). Any other value stops the run. `test:dev` ignores it |
 | `DB_HOST`, `DB_PORT` | `localhost`, `3306` | `test:dev` only: the dev API's database, for the reset |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
 
