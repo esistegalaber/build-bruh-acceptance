@@ -2,14 +2,16 @@ import {env} from '../../support/env'
 import {expect, test} from '../../support/fixtures'
 
 // The database the suite resets is the one the API runs on: `TEST_DB` picks it (unset = mariadb).
-const expected =
-  process.env.TEST_DB === 'mysql'
-    ? {name: 'MySQL 9.7', version: /^9\.7\./, notVersion: /mariadb/i}
-    : {name: 'MariaDB 12.3', version: /^12\.3\..*mariadb/i, notVersion: /^$/}
+const expectations = {
+  mariadb: {version: /^12\.3\..*mariadb/i, notVersion: /^$/},
+  mysql: {version: /^9\.7\./, notVersion: /mariadb/i},
+  postgresql: {version: /^PostgreSQL 19(\.|\s)/, notVersion: /mariadb/i},
+}
+const expected = expectations[(process.env.TEST_DB ?? 'mariadb') as keyof typeof expectations] ?? expectations.mariadb
 
 test.describe('the database under test', () => {
   // TC1
-  test('runs on the database TEST_DB picks (MariaDB 12.3 by default, MySQL 9.7 for mysql)', async ({database}) => {
+  test('runs on the database TEST_DB picks (MariaDB 12.3 by default, MySQL 9.7 for mysql, PostgreSQL 19 for postgresql)', async ({database}) => {
     const rows: {version: string}[] = await database.query('select version() as version')
 
     expect(rows[0].version).toMatch(expected.version)
@@ -33,7 +35,7 @@ test.describe('the database under test', () => {
     })
 
     test('reading the database choice throws and names the allowed values', () => {
-      expect(() => env.testDb).toThrow(/mariadb.*mysql|mysql.*mariadb/s)
+      expect(() => env.testDb).toThrow(/(?=.*mariadb)(?=.*mysql)(?=.*postgresql)/s)
     })
   })
 })
