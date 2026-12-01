@@ -23,6 +23,11 @@ export const env = {
     return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
   },
 
+  /** The database `npm test` runs on: `mariadb` (default) or `mysql` (TEST_DB). Stub: not implemented yet. */
+  get testDb(): 'mariadb' | 'mysql' {
+    throw new Error('not implemented')
+  },
+
   /** Where the browser opens the app: the UI container, or the UI's `npm start` (which proxies `/api`). */
   get baseUrl(): string {
     return variable(stackEnv.baseUrl) ?? 'http://localhost:4200'
