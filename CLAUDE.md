@@ -12,7 +12,9 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   DB, removes the containers. Safe to run any time: it never touches the local database. `TEST_DB=mysql npm
   test` runs on MySQL 9.7 instead of MariaDB 12.3 (the default); any other value stops the run.
 - `npm run test:dev` (`STACK=dev`): the same against the dev servers on `:4200`/`:8080`; starts nothing and
-  ignores `TEST_DB` (the `mariadb` driver resets MariaDB and MySQL alike)
+  ignores `TEST_DB` (the `mariadb` driver resets MariaDB and MySQL alike). But `tests/stack/database.spec.ts`
+  checks the database it finds against `TEST_DB` (MariaDB 12.3 by default), so set `TEST_DB` to match the local
+  database, e.g. `TEST_DB=mysql npm run test:dev` against a local MySQL 9.7.
 - `npm run typecheck` and `npm run lint`: run both after every change. Playwright itself doesn't type-check, and
   ESLint (`eslint.config.js`: type-checked typescript-eslint plus eslint-plugin-playwright) catches a missing
   `await`, `waitForTimeout` and focused or skipped tests. CI fails on lint warnings too.
@@ -48,7 +50,8 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
 - `support/pages/`: one page object per UI page (`home.page.ts` → `HomePage`), shared parts (side nav,
   paginator, ...) in `pages/components/`.
 - `tests/<feature>/`: specs, one folder per UI feature folder (`home`, `builds`, `build-sets`,
-  `deployments`, `servers`, `labels`, `projects`); `tests/journeys/` for flows across several pages.
+  `deployments`, `servers`, `labels`, `projects`); `tests/journeys/` for flows across several pages; `tests/stack/` for checks of the
+  system under test itself (which database runs, ...).
 
 ## Writing specs
 
