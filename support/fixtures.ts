@@ -1,8 +1,7 @@
 // Specs import `test` and `expect` from here, not from @playwright/test. Page objects and shared
 // helpers are fixtures, so a spec asks for what it needs: `async ({homePage}) => ...`.
 import {type APIRequestContext, test as base, expect} from '@playwright/test'
-import type {Connection} from 'mariadb'
-import {connectToDatabase, resetDatabase} from './database'
+import {connectToDatabase, type DatabaseConnection, resetDatabase} from './database'
 import {env} from './env'
 import {BuildSetsPage} from './pages/build-sets.page'
 import {BuildsPage} from './pages/builds.page'
@@ -34,7 +33,7 @@ type TestFixtures = {
 
 type WorkerFixtures = {
   /** One connection to the API's database per worker, for the resets. */
-  database: Connection
+  database: DatabaseConnection
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({

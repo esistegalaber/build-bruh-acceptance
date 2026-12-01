@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [ mariadb, mysql ]
+        db: [ mariadb, mysql, postgresql ]
     env:
       TEST_DB: ${{ matrix.db }}
       API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}

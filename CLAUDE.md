@@ -10,9 +10,10 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   Docker must run; no JDK and no sibling checkouts are needed.
 - `npm test`: starts the API and UI images and a throwaway database, runs the tests, each on a freshly reset
   DB, removes the containers. Safe to run any time: it never touches the local database. `TEST_DB=mysql npm
-  test` runs on MySQL 9.7 instead of MariaDB 12.3 (the default); any other value stops the run.
+  test` runs on MySQL 9.7 and `TEST_DB=postgresql npm test` on PostgreSQL 19 instead of MariaDB 12.3 (the
+  default); any other value stops the run.
 - `npm run test:dev` (`STACK=dev`): the same against the dev servers on `:4200`/`:8080`; starts nothing and
-  ignores `TEST_DB` (the `mariadb` driver resets MariaDB and MySQL alike). But `tests/stack/database.spec.ts`
+  ignores `TEST_DB` (the `mariadb` driver resets MariaDB and MySQL alike, never PostgreSQL). But `tests/stack/database.spec.ts`
   checks the database it finds against `TEST_DB` (MariaDB 12.3 by default), so set `TEST_DB` to match the local
   database, e.g. `TEST_DB=mysql npm run test:dev` against a local MySQL 9.7.
 - `npm run typecheck` and `npm run lint`: run both after every change. Playwright itself doesn't type-check, and
@@ -33,17 +34,23 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   empties). With `STACK=dev` it does nothing. Testcontainers' Ryuk container removes everything even when a
   run crashes.
   The `DATABASES` table in it has one entry per `TEST_DB` value (`mariadb`: `mariadb:12.3`, `mysql`:
-  `mysql:9.7`) with the image, its environment variable prefix, its health check and the API's JDBC scheme:
-  the one place that names a database version. It reads `env.testDb` first, so an unknown value stops the run
+  `mysql:9.7`, `postgresql`: `postgres:19`) with the image, its `environment(db)`, its `healthCheck(db)`, its
+  port and the API's JDBC scheme: the one place that names a database version. It reads `env.testDb` first, so an unknown value stops the run
   before any container starts. `images.md` names the database too.
 - `support/env.ts`: the image references, the database choice (`env.testDb`: `TEST_DB`, unset = `mariadb`,
-  throws on anything but `mariadb` or `mysql`), the URLs and the database settings. Getters, read on every access,
+  throws on anything but `mariadb`, `mysql` or `postgresql`), the URLs and the database settings. Getters, read on every access,
   because `globalSetup` sets the `BB_*` variables after the module has loaded. Without them (`test:dev`) the
   local defaults apply. `baseURL` is a fixture override in `support/fixtures.ts`, since the config is read
   before `globalSetup` runs.
-- `support/database.ts`: `resetDatabase()` runs `data/testdata.sql` (deletes all rows, inserts the test
-  data with fixed IDs) through the `mariadb` driver, which serves MySQL as well. Its first reset on a connection fails with
-  `testdata.sql doesn't empty: <table>` when a table in the schema has no `delete from` in the file.
+- `support/database.ts`: `connectToDatabase()` returns a `DatabaseConnection` (`query`, `reset`, `end`): the
+  `mariadb` driver for MariaDB and MySQL, `pg` for PostgreSQL. `resetDatabase()` runs `data/testdata.sql`
+  (deletes all rows, inserts the test data with fixed IDs) through it. On PostgreSQL the reset is one query,
+  so one transaction: `TRUNCATE` of every table (from `information_schema`), the file, then every identity
+  sequence set past its column's maximum, so ids the API creates afterwards don't collide. The `TRUNCATE`
+  locks all tables at once: the API inserts `project` and `branch` rows asynchronously, and such an insert
+  between the file's `delete from branch` and `delete from project` would fail the reset. Its first reset on
+  a connection fails with `testdata.sql doesn't empty: <table>` when a table in the schema has no `delete from`
+  in the file.
 - `support/fixtures.ts`: specs import `test` / `expect` from here. Page objects and shared helpers are
   fixtures (`api`: a request context for the API; `homePage`, ...). A worker-scoped `database` fixture
   holds one connection; the automatic `resetDatabase` fixture resets the database before **every** test.
@@ -64,7 +71,9 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
 - **Test data:** every test starts from `data/testdata.sql`: an automatic fixture resets the
   database before each test. Tests may create, change or delete any data, including baseline rows, and
   don't clean up afterwards. Fixed names are fine. Never assert on IDs the API generates (the reset
-  leaves `AUTO_INCREMENT` counters as they are).
+  leaves `AUTO_INCREMENT` counters as they are; on PostgreSQL the sequences start past the largest test data id).
+  Don't assert on the format of timestamps either: the test data's `NOW()` ones carry microseconds on
+  PostgreSQL, whole seconds on MariaDB and MySQL.
 
 ## Conventions
 
@@ -77,7 +86,8 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   (`inventory_290Builds`). Match exact child texts rather than `toContainText` on a whole card.
 - **This repo owns `data/testdata.sql`** (#14). It was copied from build-bruh-api's
   `src/test/resources/testdata.sql` (the header names the commit) and doesn't follow changes to that
-  file; don't sync it. Change it when a build-bruh-api migration breaks it or a story needs other data.
+  file; don't sync it. It must run on MariaDB, MySQL and PostgreSQL (#32): no backticks, `true`/`false` for
+  booleans, `INTERVAL '<n>' DAY`. Change it when a build-bruh-api migration breaks it or a story needs other data.
   A table added in build-bruh-api must be added to its delete list in FK-safe order; the reset fails
   until it is. A test that needs other data can also create it through the `api` fixture or the UI.
 - `workers: 1` and `fullyParallel: false` stay until there is a database per worker: a reset deletes
@@ -85,6 +95,6 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
 - Dependencies are pinned to exact versions. Upgrade `@playwright/test` and the browsers together
   (`npm run browsers:install`).
 - CI: `.github/workflows/build.yml` checks out only this repo and runs `npm test` once per database, a matrix
-  over `TEST_DB` with the jobs `Acceptance tests (mariadb)` and `Acceptance tests (mysql)` (`fail-fast: false`,
-  artifacts `playwright-report-<db>`; `main`'s required checks are these two). `workflow_dispatch` takes
+  over `TEST_DB` with the jobs `Acceptance tests (mariadb)`, `Acceptance tests (mysql)` and `Acceptance tests (postgresql)`
+  (`fail-fast: false`, artifacts `playwright-report-<db>`; `main`'s required checks are these three). `workflow_dispatch` takes
   `api_tag`/`ui_tag`; the nightly schedule stays; actions pinned to commit SHAs like the other repos.
