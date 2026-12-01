@@ -2,15 +2,17 @@
 
 Acceptance tests for Build Bruh: Playwright (TypeScript) against a live build-bruh-api and build-bruh-ui.
 `npm test` runs against their published Docker images (#16), `npm run test:dev` against dev servers that
-already run. The README has the setup and the environment variables (`API_IMAGE`, `UI_IMAGE`, `DB_*`).
+already run. The README has the setup and the environment variables (`API_IMAGE`, `UI_IMAGE`, `TEST_DB`, `DB_*`).
 
 ## Commands
 
 - `nvm use` (Node from `.nvmrc`, also used by CI), then `npm ci` and `npm run browsers:install` (once).
   Docker must run; no JDK and no sibling checkouts are needed.
-- `npm test`: starts the API and UI images and a throwaway MariaDB, runs the tests, each on a freshly reset
-  DB, removes the containers. Safe to run any time: it never touches the local database.
-- `npm run test:dev` (`STACK=dev`): the same against the dev servers on `:4200`/`:8080`; starts nothing
+- `npm test`: starts the API and UI images and a throwaway database, runs the tests, each on a freshly reset
+  DB, removes the containers. Safe to run any time: it never touches the local database. `TEST_DB=mysql npm
+  test` runs on MySQL 9.7 instead of MariaDB 12.3 (the default); any other value stops the run.
+- `npm run test:dev` (`STACK=dev`): the same against the dev servers on `:4200`/`:8080`; starts nothing and
+  ignores `TEST_DB` (the `mariadb` driver resets MariaDB and MySQL alike)
 - `npm run typecheck` and `npm run lint`: run both after every change. Playwright itself doesn't type-check, and
   ESLint (`eslint.config.js`: type-checked typescript-eslint plus eslint-plugin-playwright) catches a missing
   `await`, `waitForTimeout` and focused or skipped tests. CI fails on lint warnings too.
@@ -19,8 +21,8 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
 ## How it works
 
 - `support/stack.ts`: Playwright's `globalSetup` (its returned function is the teardown). With Testcontainers
-  it starts `mariadb:12.3`, the API (`API_IMAGE`) and the UI (`UI_IMAGE`, `BUILDZ_API=api`) on their own
-  Docker network, on random host ports. Ready means the API's `/actuator/health/readiness` and the UI's `/`
+  it starts the database, the API (`API_IMAGE`) and the UI (`UI_IMAGE`, `BUILDZ_API=api`) on their own
+  Docker network (the database table below), on random host ports. Ready means the API's `/actuator/health/readiness` and the UI's `/`
   answer 200. The images are amd64 only, requested as `linux/amd64` (emulated on Apple Silicon, so the
   startup timeout is generous). Registry references are always pulled (`main` moves), local ones never. It
   passes the URLs and the database port on in `BB_*` variables (`stackEnv`); the workers inherit them.
@@ -28,12 +30,17 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   summary) and streams the API's and UI's logs into `container-logs/` (not `test-results/`, which Playwright
   empties). With `STACK=dev` it does nothing. Testcontainers' Ryuk container removes everything even when a
   run crashes.
-- `support/env.ts`: the image references, the URLs and the database settings. Getters, read on every access,
+  The `DATABASES` table in it has one entry per `TEST_DB` value (`mariadb`: `mariadb:12.3`, `mysql`:
+  `mysql:9.7`) with the image, its environment variable prefix, its health check and the API's JDBC scheme:
+  the one place that names a database version. It reads `env.testDb` first, so an unknown value stops the run
+  before any container starts. `images.md` names the database too.
+- `support/env.ts`: the image references, the database choice (`env.testDb`: `TEST_DB`, unset = `mariadb`,
+  throws on anything but `mariadb` or `mysql`), the URLs and the database settings. Getters, read on every access,
   because `globalSetup` sets the `BB_*` variables after the module has loaded. Without them (`test:dev`) the
   local defaults apply. `baseURL` is a fixture override in `support/fixtures.ts`, since the config is read
   before `globalSetup` runs.
 - `support/database.ts`: `resetDatabase()` runs `data/testdata.sql` (deletes all rows, inserts the test
-  data with fixed IDs) through the `mariadb` driver. Its first reset on a connection fails with
+  data with fixed IDs) through the `mariadb` driver, which serves MySQL as well. Its first reset on a connection fails with
   `testdata.sql doesn't empty: <table>` when a table in the schema has no `delete from` in the file.
 - `support/fixtures.ts`: specs import `test` / `expect` from here. Page objects and shared helpers are
   fixtures (`api`: a request context for the API; `homePage`, ...). A worker-scoped `database` fixture
@@ -74,5 +81,7 @@ already run. The README has the setup and the environment variables (`API_IMAGE`
   every table, so a second worker would lose its data mid-test.
 - Dependencies are pinned to exact versions. Upgrade `@playwright/test` and the browsers together
   (`npm run browsers:install`).
-- CI: `.github/workflows/build.yml` checks out only this repo and runs `npm test` (`workflow_dispatch` takes
-  `api_tag`/`ui_tag`); actions pinned to commit SHAs like the other repos.
+- CI: `.github/workflows/build.yml` checks out only this repo and runs `npm test` once per database, a matrix
+  over `TEST_DB` with the jobs `Acceptance tests (mariadb)` and `Acceptance tests (mysql)` (`fail-fast: false`,
+  artifacts `playwright-report-<db>`; `main`'s required checks are these two). `workflow_dispatch` takes
+  `api_tag`/`ui_tag`; the nightly schedule stays; actions pinned to commit SHAs like the other repos.

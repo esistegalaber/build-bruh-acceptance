@@ -11,7 +11,8 @@ Needs Node (`.nvmrc`) and Docker. No checkouts of the other projects, no JDK.
 1. Install: `nvm use`, `npm ci`, then `npm run browsers:install` (once, downloads Chromium).
 2. `npm test`
 
-`npm test` starts the published images of the API and the UI (`main` by default) and a throwaway MariaDB with
+`npm test` starts the published images of the API and the UI (`main` by default) and a throwaway database
+(MariaDB 12.3 by default, MySQL 9.7 with `TEST_DB=mysql`) with
 [Testcontainers](https://node.testcontainers.org), on random ports, and runs the tests in Chromium. Before
 **each** test it resets that database to this repo's `data/testdata.sql`. Afterwards the containers are
 removed. Your local database and any dev servers you run are not touched. At the start it prints which images
@@ -19,8 +20,12 @@ it tests, with their digests; the API's and the UI's logs go to `container-logs/
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
+To run on MySQL instead of MariaDB: `TEST_DB=mysql npm test`. CI runs the suite on both, in the jobs
+`Acceptance tests (mariadb)` and `Acceptance tests (mysql)`.
+
 To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
-use `npm run test:dev`. That starts nothing.
+use `npm run test:dev`. That starts nothing and ignores `TEST_DB`: it resets whatever database `DB_HOST` and
+`DB_PORT` point at, MariaDB or MySQL alike.
 
 > **`npm run test:dev` resets the database the dev API uses: by default the local `build_bruh`, all of whose
 > data it deletes.**
@@ -43,6 +48,7 @@ use `npm run test:dev`. That starts nothing.
 |---|---|---|
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
+| `TEST_DB` | `mariadb` | The throwaway database `npm test` runs on: `mariadb` (`mariadb:12.3`) or `mysql` (`mysql:9.7`). Any other value stops the run. `test:dev` ignores it |
 | `DB_HOST`, `DB_PORT` | `localhost`, `3306` | `test:dev` only: the dev API's database, for the reset |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
 

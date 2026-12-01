@@ -2,9 +2,10 @@
 // stops it afterwards (the returned function is Playwright's teardown). `STACK=dev` (`npm run test:dev`)
 // skips all of this: the tests then use the dev servers that already run (support/env.ts).
 //
-// MariaDB, the API and the UI run on their own Docker network, mapped to random host ports, so a run never
-// collides with a running dev stack or a second run. The URLs and the database port reach the tests through
-// process.env: Playwright starts the workers after globalSetup, so they inherit them.
+// The database (MariaDB or MySQL, picked by TEST_DB), the API and the UI run on their own Docker network,
+// mapped to random host ports, so a run never collides with a running dev stack or a second run. The URLs and
+// the database port reach the tests through process.env: Playwright starts the workers after globalSetup, so
+// they inherit them.
 import {execFileSync} from 'node:child_process'
 import {createWriteStream, mkdirSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -16,9 +17,38 @@ import {
   type StartedTestContainer,
   Wait,
 } from 'testcontainers'
-import {env, stackEnv} from './env'
+import {env, stackEnv, type TestDb} from './env'
 
-const MARIADB_IMAGE = 'mariadb:12.3'
+/**
+ * The databases `npm test` can run on, picked by TEST_DB (env.testDb): the one place that names a version
+ * (Epic build-bruh-api#50). The API's JDBC scheme is the driver it needs for that database.
+ */
+interface Database {
+  name: string
+  image: string
+  /** The prefix of the image's environment variables: `<prefix>_DATABASE`, `_USER`, `_PASSWORD`, `_ROOT_PASSWORD` */
+  envPrefix: string
+  healthCheck: string[]
+  jdbcScheme: string
+}
+
+const DATABASES: Record<TestDb, Database> = {
+  mariadb: {
+    name: 'MariaDB',
+    image: 'mariadb:12.3',
+    envPrefix: 'MARIADB',
+    healthCheck: ['healthcheck.sh', '--connect', '--innodb_initialized'],
+    jdbcScheme: 'jdbc:mariadb',
+  },
+  mysql: {
+    name: 'MySQL',
+    image: 'mysql:9.7',
+    envPrefix: 'MYSQL',
+    // No credentials: it succeeds once the server accepts TCP, which the image's init (no networking) never does
+    healthCheck: ['mysqladmin', 'ping', '-h', '127.0.0.1', '--silent'],
+    jdbcScheme: 'jdbc:mysql',
+  },
+}
 /** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
 const PLATFORM = 'linux/amd64'
 /** Pulling, plus the API's start (Flyway) under emulation on Apple Silicon. */
@@ -31,24 +61,26 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     console.log('STACK=dev: testing the dev servers on localhost:4200 and :8080 (their database gets reset)')
     return undefined
   }
+  // Before any container starts: an unknown TEST_DB stops the run here
+  const database = DATABASES[env.testDb]
   mkdirSync(outDir, {recursive: true})
   const started: (StartedTestContainer | StartedNetwork)[] = []
   try {
     const network = await new Network().start()
     started.push(network)
 
-    const db = await new GenericContainer(MARIADB_IMAGE)
+    const db = await new GenericContainer(database.image)
       .withNetwork(network)
       .withNetworkAliases('db')
       .withEnvironment({
-        MARIADB_DATABASE: env.db.database,
-        MARIADB_USER: env.db.user,
-        MARIADB_PASSWORD: env.db.password,
-        MARIADB_ROOT_PASSWORD: env.db.password,
+        [`${database.envPrefix}_DATABASE`]: env.db.database,
+        [`${database.envPrefix}_USER`]: env.db.user,
+        [`${database.envPrefix}_PASSWORD`]: env.db.password,
+        [`${database.envPrefix}_ROOT_PASSWORD`]: env.db.password,
       })
       .withExposedPorts(3306)
       .withHealthCheck({
-        test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized'],
+        test: ['CMD', ...database.healthCheck],
         interval: 1_000,
         retries: 60,
       })
@@ -60,7 +92,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
       .withNetwork(network)
       .withNetworkAliases('api')
       .withEnvironment({
-        SPRING_DATASOURCE_URL: `jdbc:mariadb://db:3306/${env.db.database}`,
+        SPRING_DATASOURCE_URL: `${database.jdbcScheme}://db:3306/${env.db.database}`,
         SPRING_DATASOURCE_USERNAME: env.db.user,
         SPRING_DATASOURCE_PASSWORD: env.db.password,
       })
@@ -82,7 +114,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     process.env[stackEnv.apiUrl] = `http://${api.getHost()}:${api.getMappedPort(8080)}`
     process.env[stackEnv.dbHost] = db.getHost()
     process.env[stackEnv.dbPort] = String(db.getMappedPort(3306))
-    reportImages()
+    reportImages(database)
   } catch (error) {
     await stop(started)
     throw error
@@ -110,9 +142,10 @@ function isRegistryReference(image: string): boolean {
 }
 
 /** Prints which images were tested, with their digests, and writes the same to container-logs/images.md. */
-function reportImages(): void {
-  const lines = [env.apiImage, env.uiImage].map(image => `- \`${image}\`: \`${digestOf(image)}\``)
-  const report = ['### Images under test', '', ...lines, ''].join('\n')
+function reportImages(database: Database): void {
+  const lines = [env.apiImage, env.uiImage, database.image].map(image => `- \`${image}\`: \`${digestOf(image)}\``)
+  const heading = `Database: ${database.name} (\`TEST_DB=${env.testDb}\`)`
+  const report = ['### Images under test', '', heading, '', ...lines, ''].join('\n')
   console.log(report)
   writeFileSync(path.join(outDir, 'images.md'), report)
 }
