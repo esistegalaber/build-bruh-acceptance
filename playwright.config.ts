@@ -12,8 +12,8 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', {open: 'never'}]] : [['list'], ['html', {open: 'never'}]],
 
-  // Starts the API, the UI and a throwaway MariaDB from Docker images and stops them afterwards (its returned
-  // function is the teardown); does nothing with STACK=dev (`npm run test:dev`). See support/stack.ts.
+  // Starts the API, the UI and a throwaway database (MariaDB or MySQL, picked by TEST_DB) from Docker images
+  // and stops them afterwards (its returned function is the teardown); does nothing with STACK=dev (`npm run test:dev`). See support/stack.ts.
   globalSetup: './support/stack.ts',
 
   use: {
