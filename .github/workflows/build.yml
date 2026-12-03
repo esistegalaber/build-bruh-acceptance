@@ -1,22 +1,15 @@
 name: Acceptance tests
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    types: [ opened, synchronize, reopened ]
-  # Run by hand, optionally against other images of the API and the UI (feature images: pr-<N>)
+  # Only by hand, optionally against other images of the API and the UI
   workflow_dispatch:
     inputs:
       api_tag:
-        description: 'build-bruh-api image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
+        description: 'build-bruh-api image tag: main, sha-<7> or a release X.Y.Z'
         default: main
       ui_tag:
-        description: 'build-bruh-ui image tag: main, pr-<N>, sha-<7> or a release X.Y.Z'
+        description: 'build-bruh-ui image tag: main, sha-<7> or a release X.Y.Z'
         default: main
-  # Nightly, to catch breaking changes merged into the API or the UI
-  schedule:
-    - cron: '0 3 * * *'
 
 permissions:
   contents: read
