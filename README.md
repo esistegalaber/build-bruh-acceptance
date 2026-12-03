@@ -12,7 +12,7 @@ Needs Node (`.nvmrc`) and Docker. No checkouts of the other projects, no JDK.
 2. `npm test`
 
 `npm test` starts the published images of the API and the UI (`main` by default) and a throwaway database
-(PostgreSQL 18 by default, MariaDB 12.3 with `TEST_DB=mariadb`, MySQL 9.7 with `TEST_DB=mysql`) with
+(PostgreSQL 18) with
 [Testcontainers](https://node.testcontainers.org), on random ports, and runs the tests in Chromium. Before
 **each** test it resets that database to this repo's `data/testdata.sql`. Afterwards the containers are
 removed. Your local database and any dev servers you run are not touched. At the start it prints which images
@@ -20,17 +20,13 @@ it tests, with their digests; the API's and the UI's logs go to `container-logs/
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
-To run on MariaDB or MySQL instead of PostgreSQL: `TEST_DB=mariadb npm test` or `TEST_DB=mysql npm test`. CI
-runs the suite on all three, in the jobs `Acceptance tests (postgresql)`, `Acceptance tests (mariadb)` and
-`Acceptance tests (mysql)`.
+CI runs the suite once, in the job `Acceptance tests`.
 
 To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
 use `npm run test:dev`. That starts nothing: it resets whatever database `DB_HOST` and `DB_PORT` point at, with
-the driver `TEST_DB` picks (`postgresql` by default, `mariadb` or `mysql`). Without `DB_PORT` the port is `5432`
-for PostgreSQL and `3306` for MariaDB and MySQL. So against a local PostgreSQL 18 on `:5432` (the workspace's
-`docker compose up -d` starts one) plain `npm run test:dev` is enough; against a local MariaDB or MySQL set
-`TEST_DB` to match, e.g. `TEST_DB=mysql npm run test:dev`. The test that checks which database runs
-(`tests/stack/`) compares it with `TEST_DB` too.
+PostgreSQL. Without `DB_PORT` the port is `5432`, so against a local PostgreSQL 18 on `:5432` (the workspace's
+`docker compose up -d` starts one) plain `npm run test:dev` is enough. The test that checks which database runs
+(`tests/stack/`) expects PostgreSQL 18.
 
 > **`npm run test:dev` resets the database the dev API uses: by default the local `build_bruh`, all of whose
 > data it deletes.**
@@ -53,8 +49,7 @@ for PostgreSQL and `3306` for MariaDB and MySQL. So against a local PostgreSQL 1
 |---|---|---|
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
-| `TEST_DB` | `postgresql` | The database the suite runs on: `postgresql` (`postgres:18`), `mariadb` (`mariadb:12.3`) or `mysql` (`mysql:9.7`). `npm test` starts it; `test:dev` picks the driver and the default `DB_PORT` by it. Any other value stops the run |
-| `DB_HOST`, `DB_PORT` | `localhost`, `5432` (`3306` with `TEST_DB=mariadb` or `mysql`) | `test:dev` only: the dev API's database, for the reset |
+| `DB_HOST`, `DB_PORT` | `localhost`, `5432` | `test:dev` only: the dev API's database, for the reset |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
 
 Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`), a pull request
@@ -73,8 +68,7 @@ Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc
   afterwards. Fixed names are fine. Never assert on IDs the API generates.
 - `data/testdata.sql` belongs to this repo. It was copied from build-bruh-api's
   `src/test/resources/testdata.sql` (the header names the commit) and doesn't follow changes to that file.
-  A table added in a build-bruh-api migration must be added to its delete list (FK-safe order): until it
-  is, the reset fails with `testdata.sql doesn't empty: <table>`.
+  A table added in a build-bruh-api migration needs no line in it: the reset truncates every table first.
 - The tests run one at a time (`workers: 1`) until there is a database per worker.
 - Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
 

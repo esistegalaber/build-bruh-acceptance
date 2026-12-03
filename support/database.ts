@@ -1,65 +1,36 @@
 import {readFile} from 'node:fs/promises'
-import mariadb from 'mariadb'
 import pg from 'pg'
 import {env} from './env'
 
-/**
- * A connection to the API's database, whichever database `TEST_DB` picks (build-bruh-acceptance#32). What
- * differs per database lives with its implementation, not in `if` branches around the callers.
- */
+/** A connection to the API's PostgreSQL database. */
 export interface DatabaseConnection {
   /** Runs one statement and returns its rows. */
   query: <T = Record<string, unknown>>(sql: string) => Promise<T[]>
-  /** The SQL expression for the schema the tables live in: what `information_schema.table_schema` is compared with. */
-  readonly currentSchema: string
   /** Brings the database back to the test data (the text of data/testdata.sql). */
   reset(testData: string): Promise<void>
   end(): Promise<void>
 }
 
 /**
- * A connection to the API's database that can run testdata.sql in one query. `TEST_DB` picks the driver, also
- * under `test:dev` (`STACK=dev`): `pg` for `postgresql` (the default), `mariadb` for `mariadb` and `mysql`.
- */
-export function connectToDatabase(): Promise<DatabaseConnection> {
-  return env.testDb === 'postgresql' ? connectToPostgres() : connectToMariaDb()
-}
-
-/** MariaDB and MySQL: the `mariadb` driver serves both. testdata.sql deletes the rows itself. */
-async function connectToMariaDb(): Promise<DatabaseConnection> {
-  const connection = await mariadb.createConnection({...env.db, multipleStatements: true})
-  return {
-    currentSchema: 'database()',
-    query: <T>(sql: string) => connection.query<T[]>(sql),
-    reset: async testData => {
-      await connection.query(testData)
-    },
-    end: () => connection.end(),
-  }
-}
-
-/**
- * PostgreSQL. The reset is one query, so one transaction: a TRUNCATE of every table, the test data, and the
- * identity sequences moved past the ids the file inserted.
+ * Connects to the API's PostgreSQL database (`env.db`): the throwaway container, or with `test:dev`
+ * (`STACK=dev`) the local one. The reset is one query, so one transaction: a TRUNCATE of every table, the
+ * test data, and the identity sequences moved past the ids the file inserted.
  *
  * - A build created through the API makes the API insert its project and branch rows asynchronously. Such an
- *   insert between the file's `delete from branch` and `delete from project` would fail the reset with a
- *   foreign-key violation. The TRUNCATE takes the locks of all tables at once and holds them until the commit,
- *   so no insert lands in between (the file's deletes then find empty tables).
+ *   insert between the reset's steps would fail it with a foreign-key violation. The TRUNCATE takes the locks
+ *   of all tables at once and holds them until the commit, so no insert lands in between.
  * - The file inserts explicit ids, which leave the identity sequences behind: the next row the API creates
  *   would fail with a duplicate key.
  */
-async function connectToPostgres(): Promise<DatabaseConnection> {
+export async function connectToDatabase(): Promise<DatabaseConnection> {
   const client = new pg.Client(env.db)
   await client.connect()
   let truncate: Promise<string> | undefined
   const query = async <T>(sql: string) => (await client.query(sql)).rows as T[]
-  const currentSchema = 'current_schema()'
   return {
-    currentSchema,
     query,
     reset: async testData => {
-      truncate ??= tablesOf(query, currentSchema).then(tables => `TRUNCATE ${tables.map(quoteIdentifier).join(', ')} CASCADE;`)
+      truncate ??= tablesOf(query).then(tables => `TRUNCATE ${tables.map(quoteIdentifier).join(', ')} CASCADE;`)
       // The simple query protocol (no parameters) runs all statements in one implicit transaction
       await client.query(`${await truncate}\n${testData}\n${RESET_IDENTITY_SEQUENCES}`)
     },
@@ -91,54 +62,25 @@ function quoteIdentifier(name: string): string {
 }
 
 let testData: Promise<string> | undefined
-const checkedConnections = new WeakSet<DatabaseConnection>()
 
 /**
- * Brings the API's database back to this repo's data/testdata.sql: it deletes all rows and inserts the
- * test data with fixed IDs, so it can run again and again. On MariaDB and MySQL the AUTO_INCREMENT counters
- * stay where they are, so rows the API creates get unpredictable IDs.
- *
- * The first reset on a connection checks that the file empties every table (see assertEmptiesAllTables).
+ * Brings the API's database back to this repo's data/testdata.sql: it empties every table (so a table a new
+ * build-bruh-api migration adds needs no line anywhere) and inserts the test data with fixed IDs, so it can
+ * run again and again. The identity sequences are moved past those IDs.
  */
 export async function resetDatabase(connection: DatabaseConnection): Promise<void> {
   testData ??= readFile(env.testDataSql, 'utf8')
-  const sql = await testData
-  if (!checkedConnections.has(connection)) {
-    await assertEmptiesAllTables(connection, sql)
-    checkedConnections.add(connection)
-  }
-  await connection.reset(sql)
+  await connection.reset(await testData)
 }
 
 /** Every base table in the schema except Flyway's history. */
-async function tablesOf(query: DatabaseConnection['query'], currentSchema: string): Promise<string[]> {
+async function tablesOf(query: DatabaseConnection['query']): Promise<string[]> {
   const rows = await query<{name: string}>(
     `select table_name as name
      from information_schema.tables
-     where table_schema = ${currentSchema}
+     where table_schema = current_schema()
        and table_type = 'BASE TABLE'
        and table_name <> 'flyway_schema_history'`,
   )
   return rows.map(row => row.name)
-}
-
-/**
- * Fails when a table in the schema has no `delete from` in testdata.sql. Such a table (for example one
- * a new build-bruh-api migration adds) would keep the rows tests create, and a later test would see them
- * on MariaDB and MySQL. (PostgreSQL empties it anyway; the file's list stays complete for all three.)
- */
-async function assertEmptiesAllTables(connection: DatabaseConnection, sql: string): Promise<void> {
-  const tables = await tablesOf(connection.query, connection.currentSchema)
-  const emptied = deletedTables(sql)
-  const missing = tables.filter(name => !emptied.has(name.toLowerCase())).sort()
-  if (missing.length > 0) {
-    throw new Error(`testdata.sql doesn't empty: ${missing.join(', ')}. Add a delete for each, in FK-safe order.`)
-  }
-}
-
-/** The tables the script's `delete from <table>` statements empty, in lower case, ignoring `--` comments. */
-function deletedTables(sql: string): Set<string> {
-  const withoutComments = sql.replace(/--.*$/gm, '')
-  const tables = [...withoutComments.matchAll(/\bdelete\s+from\s+(\w+)/gi)].map(match => match[1].toLowerCase())
-  return new Set(tables)
 }
