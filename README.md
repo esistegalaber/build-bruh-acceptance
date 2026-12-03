@@ -20,7 +20,7 @@ it tests, with their digests; the API's and the UI's logs go to `container-logs/
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
-CI runs the suite once, in the job `Acceptance tests`.
+A hand-started CI run runs the suite once, in the job `Acceptance tests`.
 
 To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
 use `npm run test:dev`. That starts nothing: it resets whatever database `DB_HOST` and `DB_PORT` point at, with
@@ -52,8 +52,8 @@ PostgreSQL. Without `DB_PORT` the port is `5432`, so against a local PostgreSQL 
 | `DB_HOST`, `DB_PORT` | `localhost`, `5432` | `test:dev` only: the dev API's database, for the reset |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
 
-Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`), a pull request
-(`:pr-42`, while the PR is open) or an image you built yourself (`build-bruh-ui:dev`). Registry references
+Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`) or an image you
+built yourself (`build-bruh-ui:dev`). Registry references
 (`ghcr.io/...`) are pulled on every run, because tags like `main` move; local ones are used as they are.
 
 ## Writing tests
@@ -74,41 +74,40 @@ Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc
 
 ## CI
 
-`.github/workflows/build.yml` checks out only this repo and runs `npm test` against the published images.
-It runs on push, on pull requests, nightly, and by hand (`workflow_dispatch`, with an image tag for the API
-and one for the UI, e.g. `pr-42`). The job summary names the images and their digests. The HTML report and
-`container-logs/` are kept as the `playwright-report` artifact.
+`.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API
+and one for the UI): it checks out only this repo and runs `npx playwright test` against the published
+images. The job summary names the images and their digests. The HTML report and `container-logs/` are kept as
+the `playwright-report` artifact.
 
-## Testing API and UI changes together
+`.github/workflows/checks.yml` runs `npm run typecheck` and `npm run lint -- --max-warnings 0` on pull
+requests, in the job `Typecheck and lint`. That is the check `main` requires.
 
-To check that changes in build-bruh-api and build-bruh-ui work together before they are merged, run the suite
-against the images of their pull requests. Each open PR has an image tagged `pr-<N>`.
+## Testing other images
+
+The suite runs against the images of the API and the UI that you name; the default is `main` for both.
 
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
 ```bash
-gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=pr-42 -f ui_tag=pr-17
+gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0
 ```
 
-Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the two tags. Leave one at `main` to test a single
-PR against the other project's `main`.
+Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the two tags. Leave one at `main` to
+test a single image against the other project's `main`.
 
 **Locally:**
 
 ```bash
-API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:pr-42 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:pr-17 npm test
+API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:sha-abc1234 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:1.2.0 npm test
 ```
 
 Which states can be tested:
 
 | Tag | Image of | Exists |
 |---|---|---|
-| `main` | the newest commit on `main` | always |
-| `sha-<7>` | one commit of `main` | for the 20 newest commits; a weekly cleanup deletes older ones |
-| `pr-<N>` | the newest commit of PR `N` | while the PR is open; deleted when it closes |
+| `main` | the commit of `main` last published by hand, no longer always the newest | always |
+| `sha-<7>` | a commit of `main` published by hand | for the 20 newest; a weekly cleanup deletes older ones |
 | `X.Y.Z`, `X.Y`, `latest` | a release `vX.Y.Z` | always |
 
-A branch without a PR has no image, so open a PR (a draft is enough) to test it. PRs from Dependabot and from
-forks get no published image either: their CI builds and checks it, but has no token to push it.
-
-Locally you can also build an image yourself and pass its name, e.g. `UI_IMAGE=build-bruh-ui:dev npm test`.
+An unmerged change can only be tested locally, from an image you built yourself and pass by name, e.g.
+`UI_IMAGE=build-bruh-ui:dev npm test`.

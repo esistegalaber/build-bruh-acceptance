@@ -1,0 +1,34 @@
+name: Checks
+
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+
+# The suite itself runs only by hand (build.yml); a pull request gets this cheap check, which main requires.
+# Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
+jobs:
+  checks:
+    name: Typecheck and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js (.nvmrc)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Warnings fail CI too (waitForTimeout, skipped tests, ...)
+      - name: Lint
+        run: npm run lint -- --max-warnings 0
