@@ -18,11 +18,11 @@ export interface DatabaseConnection {
 }
 
 /**
- * A connection to the API's database that can run testdata.sql in one query. `test:dev` (`STACK=dev`) ignores
- * TEST_DB and always uses the `mariadb` driver: the local dev database is MariaDB or MySQL.
+ * A connection to the API's database that can run testdata.sql in one query. `TEST_DB` picks the driver, also
+ * under `test:dev` (`STACK=dev`): `pg` for `postgresql` (the default), `mariadb` for `mariadb` and `mysql`.
  */
 export function connectToDatabase(): Promise<DatabaseConnection> {
-  return process.env.STACK !== 'dev' && env.testDb === 'postgresql' ? connectToPostgres() : connectToMariaDb()
+  return env.testDb === 'postgresql' ? connectToPostgres() : connectToMariaDb()
 }
 
 /** MariaDB and MySQL: the `mariadb` driver serves both. testdata.sql deletes the rows itself. */

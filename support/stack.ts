@@ -2,7 +2,7 @@
 // stops it afterwards (the returned function is Playwright's teardown). `STACK=dev` (`npm run test:dev`)
 // skips all of this: the tests then use the dev servers that already run (support/env.ts).
 //
-// The database (MariaDB, MySQL or PostgreSQL, picked by TEST_DB), the API and the UI run on their own Docker network,
+// The database (PostgreSQL by default, MariaDB or MySQL with TEST_DB), the API and the UI run on their own Docker network,
 // mapped to random host ports, so a run never collides with a running dev stack or a second run. The URLs and
 // the database port reach the tests through process.env: Playwright starts the workers after globalSetup, so
 // they inherit them.
@@ -67,7 +67,7 @@ const DATABASES: Record<TestDb, Database> = {
   },
   postgresql: {
     name: 'PostgreSQL',
-    image: 'postgres:19',
+    image: 'postgres:18',
     environment: db => ({
       POSTGRES_DB: db.database,
       POSTGRES_USER: db.user,
