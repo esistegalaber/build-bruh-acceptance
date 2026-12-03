@@ -23,19 +23,14 @@ permissions:
 
 # Runs the suite against the published images of the API and the UI (#16): support/stack.ts starts them
 # and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest). No checkout of the
-# other repos, no JDK. Every run tests once per database (TEST_DB, #31); a failure on either fails the run.
+# other repos, no JDK. The database is PostgreSQL 18.
 # Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
 jobs:
   acceptance:
-    name: Acceptance tests (${{ matrix.db }})
+    name: Acceptance tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        db: [ mariadb, mysql, postgresql ]
     env:
-      TEST_DB: ${{ matrix.db }}
       API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}
       UI_IMAGE: ghcr.io/esistegalaber/build-bruh-ui:${{ inputs.ui_tag || 'main' }}
     steps:
@@ -73,7 +68,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.db }}
+          name: playwright-report
           path: |
             playwright-report/
             container-logs/

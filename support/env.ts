@@ -14,10 +14,6 @@ export const stackEnv = {
 
 const variable = (name: string): string | undefined => process.env[name] || undefined
 
-/** The databases `npm test` can run on (TEST_DB). The first is the default. */
-export const testDbs = ['postgresql', 'mariadb', 'mysql'] as const
-export type TestDb = (typeof testDbs)[number]
-
 export const env = {
   /** The images `npm test` runs: any reference, a registry one (always pulled) or a local one. */
   get apiImage(): string {
@@ -25,16 +21,6 @@ export const env = {
   },
   get uiImage(): string {
     return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
-  },
-
-  /** The database `npm test` runs on: `postgresql` (default), `mariadb` or `mysql` (TEST_DB). Throws on any other value. */
-  get testDb(): TestDb {
-    const value = variable('TEST_DB') ?? testDbs[0]
-    const known = testDbs.find(db => db === value)
-    if (!known) {
-      throw new Error(`TEST_DB=${value} is not supported: use one of ${testDbs.join(', ')}`)
-    }
-    return known
   },
 
   /** Where the browser opens the app: the UI container, or the UI's `npm start` (which proxies `/api`). */
@@ -47,14 +33,14 @@ export const env = {
   },
 
   /**
-   * The API's database, reset to `testDataSql` before every test: the throwaway PostgreSQL (default), MariaDB or MySQL container, or with
+   * The API's PostgreSQL database, reset to `testDataSql` before every test: the throwaway container, or with
    * `test:dev` the local `build_bruh` (DB_*), which the dev API reads too. Without a port set, the local
-   * database's default port follows `TEST_DB`: 5432 for PostgreSQL, 3306 for MariaDB and MySQL.
+   * database's port is 5432.
    */
   get db() {
     return {
       host: variable(stackEnv.dbHost) ?? variable('DB_HOST') ?? 'localhost',
-      port: Number(variable(stackEnv.dbPort) ?? variable('DB_PORT') ?? (this.testDb === 'postgresql' ? 5432 : 3306)),
+      port: Number(variable(stackEnv.dbPort) ?? variable('DB_PORT') ?? 5432),
       user: variable('DB_USER') ?? 'build_bruh',
       password: variable('DB_PASSWORD') ?? 'build_bruh',
       database: variable('DB_NAME') ?? 'build_bruh',

@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises'
+import {connectToDatabase, resetDatabase} from '../../support/database'
 import {env} from '../../support/env'
 import {expect, test} from '../../support/fixtures'
 
@@ -23,5 +24,24 @@ test.describe('the test data', () => {
     expect(response.status()).toBe(200)
     const created = (await response.json()) as {id: number}
     expect(created.id).toBeGreaterThan(Math.max(...baseline))
+  })
+
+  // TC3: a table a new API migration adds needs no line in data/testdata.sql
+  test('the reset empties a table that data/testdata.sql does not name', async () => {
+    const table = 'extra_table_without_delete'
+    // A fresh connection: the first reset on a connection is the one that checks the tables
+    const connection = await connectToDatabase()
+    try {
+      await connection.query(`create table ${table} (id integer primary key, name text)`)
+      await connection.query(`insert into ${table} (id, name) values (1, 'left over')`)
+
+      await expect(resetDatabase(connection)).resolves.toBeUndefined()
+
+      const rows = await connection.query<{count: string}>(`select count(*) as count from ${table}`)
+      expect(Number(rows[0].count)).toBe(0)
+    } finally {
+      await connection.query(`drop table if exists ${table}`)
+      await connection.end()
+    }
   })
 })
