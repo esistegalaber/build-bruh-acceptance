@@ -87,6 +87,7 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
   fine. Never assert on IDs the API generates.
 - The tests run one at a time (`workers: 1`) until there is a database per worker.
 - Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
+- `support/pages/` holds page objects shared by journeys. `TokensPage` (`open`, `create(name)`, `revoke(name)`) is the token flow: `create` returns the secret to pass to `bruh(args, {token})`.
 
 ## CI
 

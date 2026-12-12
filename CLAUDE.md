@@ -10,6 +10,7 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 - **Sign in with the `signIn(login)` fixture** as one of the fixed fake GitHub users in `support/fake-github/users.ts` (`alice`: `acme`, `bob`: `globex`, `carol`: both). It is the one source of the WireMock stubs: a new user is one entry there. The code of the sign-in is the login, so the stubs are stateless and need no reset.
 - **The UI's host port is reserved before the API starts** (`support/stack.ts`): the API's `…GITHUB_REDIRECT_URI` must be the browser's (the UI's) address, and the session cookie only matches that origin. Start order stays db, fake GitHub, API, UI.
 - **`bruh` is the released CLI,** from `BRUH_BINARY` or `gh release download` of `BRUH_VERSION` into `.bruh/` (checked against `SHA256SUMS`); run it with the `bruh(args, {token})` fixture, never from a spec directly. Its asset names come from build-bruh-cli's release workflow.
+- **Journeys read a token's secret from `token-secret`, never the clipboard** (`TokensPage.create` does): Copy needs browser permissions and is flaky headless.
 - **Locate by role, label or text**, `getByTestId()` only where nothing else works. If the UI has no handle, add one in build-bruh-ui (a separate PR), preferably a role or label.
 - **Icons are ligature text**, so a card's text includes icon names (`inventory_290Builds`). Match exact child texts, not `toContainText` on the whole card.
 - **Never assert on generated IDs or on timestamp formats.**
