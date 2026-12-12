@@ -2,8 +2,6 @@
 
 Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against the live API, UI and a database. Setup, running, variables and CI: see `README.md`.
 
-Layout: the stack (Testcontainers `globalSetup`) is in `support/stack.ts`, settings in `support/env.ts`, the database reset in `support/database.ts`, fixtures in `support/fixtures.ts` and page objects in `support/pages/`. Specs are in `tests/<feature>/`, with `tests/journeys/` for flows across pages.
-
 ## Gotchas
 
 - **`npm run test:dev` wipes the database the dev API uses** (by default the local `build_bruh`). Ask before running it. `npm test` uses a throwaway database and is always safe.
