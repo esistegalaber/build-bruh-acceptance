@@ -6,8 +6,6 @@ import {connectToDatabase, type DatabaseConnection, emptyDatabase} from './datab
 import {env} from './env'
 import {type FakeLogin} from './fake-github/users'
 
-export type {BruhResult}
-
 type TestFixtures = {
   /** Automatic: every test starts with every table but flyway_schema_history empty. */
   emptyStart: void

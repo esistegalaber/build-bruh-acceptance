@@ -5,7 +5,6 @@ import {type FakeUser} from './users'
 
 /** The address GitHub's API has in the stack's network (the API container reaches the fake by this alias). */
 export const GITHUB_ALIAS = 'github'
-export const GITHUB_PORT = 8080
 
 export const AUTHORIZE_PATH = '/login/oauth/authorize'
 export const TOKEN_PATH = '/login/oauth/access_token'
@@ -20,18 +19,13 @@ export type Stub = {
 
 const json = {'Content-Type': 'application/json'}
 
-/** HTML-escapes text for the authorize page (the logins and names are fixed, but the page stays valid HTML). */
-function escapeHtml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-}
-
 /**
  * The authorize page: a link per user back to the redirect address the API sent, with the user's login as the
  * code and the state unchanged. WireMock's response templating fills in the two query parameters.
  */
 function authorizePage(users: readonly FakeUser[]): string {
   const links = users
-    .map(user => `<li><a href="{{{request.query.redirect_uri}}}?code=${user.login}&amp;state={{{request.query.state}}}">${escapeHtml(user.login)}</a></li>`)
+    .map(user => `<li><a href="{{{request.query.redirect_uri}}}?code=${user.login}&amp;state={{{request.query.state}}}">${user.login}</a></li>`)
     .join('')
   return `<!doctype html><html><head><title>Fake GitHub</title></head><body><h1>Sign in with the fake GitHub</h1><ul>${links}</ul></body></html>`
 }
@@ -72,16 +66,14 @@ export function buildStubs(users: readonly FakeUser[]): Stub[] {
   return [authorize, ...perUser]
 }
 
-/** Registers the stubs at a running WireMock (`baseUrl` is its address from the host). */
+/** Registers the stubs at a running WireMock (`baseUrl` is its address from the host), in one request. */
 export async function registerStubs(baseUrl: string, users: readonly FakeUser[]): Promise<void> {
-  for (const stub of buildStubs(users)) {
-    const response = await fetch(`${baseUrl}/__admin/mappings`, {
-      method: 'POST',
-      headers: json,
-      body: JSON.stringify(stub),
-    })
-    if (response.status !== 201) {
-      throw new Error(`The fake GitHub refused a stub (${response.status}): ${await response.text()}`)
-    }
+  const response = await fetch(`${baseUrl}/__admin/mappings/import`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({mappings: buildStubs(users)}),
+  })
+  if (!response.ok) {
+    throw new Error(`The fake GitHub refused its stubs (${response.status}): ${await response.text()}`)
   }
 }

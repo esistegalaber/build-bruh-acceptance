@@ -27,22 +27,25 @@ export async function connectToDatabase(): Promise<DatabaseConnection> {
  * tables and fails with a foreign-key violation.
  */
 export async function emptyDatabase(connection: DatabaseConnection): Promise<void> {
-  const tables = await tablesOf(connection.query)
-  await connection.query(`TRUNCATE ${tables.map(quoteIdentifier).join(', ')} RESTART IDENTITY CASCADE`)
+  let statement = truncates.get(connection)
+  if (!statement) {
+    statement = connection
+      .query<{name: string}>(
+        `select table_name as name
+         from information_schema.tables
+         where table_schema = current_schema()
+           and table_type = 'BASE TABLE'
+           and table_name <> 'flyway_schema_history'`,
+      )
+      .then(rows => `TRUNCATE ${rows.map(row => quoteIdentifier(row.name)).join(', ')} RESTART IDENTITY CASCADE`)
+    truncates.set(connection, statement)
+  }
+  await connection.query(await statement)
 }
+
+/** The TRUNCATE statement per connection: the tables don't change during a run, so they are read once. */
+const truncates = new WeakMap<DatabaseConnection, Promise<string>>()
 
 function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`
-}
-
-/** Every base table in the schema except Flyway's history. */
-async function tablesOf(query: DatabaseConnection['query']): Promise<string[]> {
-  const rows = await query<{name: string}>(
-    `select table_name as name
-     from information_schema.tables
-     where table_schema = current_schema()
-       and table_type = 'BASE TABLE'
-       and table_name <> 'flyway_schema_history'`,
-  )
-  return rows.map(row => row.name)
 }

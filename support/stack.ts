@@ -25,7 +25,6 @@ import {allUsers} from './fake-github/users'
 import {
   AUTHORIZE_PATH,
   GITHUB_ALIAS,
-  GITHUB_PORT,
   ORGANISATIONS_PATH,
   registerStubs,
   TOKEN_PATH,
@@ -38,6 +37,8 @@ const DB_IMAGE = 'postgres:18'
 const GITHUB_IMAGE = 'wiremock/wiremock:3.13.2'
 /** The port PostgreSQL listens on inside the network (the API's URL, the mapped host port). */
 const DB_PORT = 5432
+/** The port the fake GitHub, the API and the UI listen on inside the network. */
+const APP_PORT = 8080
 /** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
 const PLATFORM = 'linux/amd64'
 /** Pulling, plus the API's start (Flyway) under emulation on Apple Silicon. */
@@ -78,18 +79,18 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
       .withNetworkAliases(GITHUB_ALIAS)
       // The authorize page is a template (support/fake-github/stubs.ts); nothing else is
       .withCommand(['--local-response-templating', '--disable-banner'])
-      .withExposedPorts(GITHUB_PORT)
+      .withExposedPorts(APP_PORT)
       .withLogConsumer(logTo('github'))
-      .withWaitStrategy(Wait.forHttp('/__admin/mappings', GITHUB_PORT).forStatusCode(200))
+      .withWaitStrategy(Wait.forHttp('/__admin/mappings', APP_PORT).forStatusCode(200))
       .start()
     started.push(github)
-    const githubUrl = `http://${github.getHost()}:${github.getMappedPort(GITHUB_PORT)}`
+    const githubUrl = `http://${github.getHost()}:${github.getMappedPort(APP_PORT)}`
     await registerStubs(githubUrl, allUsers)
 
     // The browser's address of the UI: the API's callback must be this one, so the port is chosen before the API starts
     const uiPort = await freePort()
     const uiUrl = `http://${github.getHost()}:${uiPort}`
-    const fakeGitHub = `http://${GITHUB_ALIAS}:${GITHUB_PORT}`
+    const fakeGitHub = `http://${GITHUB_ALIAS}:${APP_PORT}`
     const oauth2 = 'SPRING_SECURITY_OAUTH2_CLIENT'
     const api = await fromImage(env.apiImage, 'api')
       .withNetwork(network)
@@ -108,27 +109,27 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
         [`${oauth2}_PROVIDER_GITHUB_USER_INFO_URI`]: `${fakeGitHub}${USER_PATH}`,
         BUILDBRUH_AUTH_GITHUB_ORGANISATIONS_URI: `${fakeGitHub}${ORGANISATIONS_PATH}`,
       })
-      .withExposedPorts(8080)
+      .withExposedPorts(APP_PORT)
       // Ready once Flyway has migrated and the database answers (build-bruh-api#24)
-      .withWaitStrategy(Wait.forHttp('/actuator/health/readiness', 8080).forStatusCode(200))
+      .withWaitStrategy(Wait.forHttp('/actuator/health/readiness', APP_PORT).forStatusCode(200))
       .start()
     started.push(api)
 
     const ui = await fromImage(env.uiImage, 'ui')
       .withNetwork(network)
       .withEnvironment({BUILDZ_API: 'api'})
-      .withExposedPorts({container: 8080, host: uiPort})
-      .withWaitStrategy(Wait.forHttp('/', 8080).forStatusCode(200))
+      .withExposedPorts({container: APP_PORT, host: uiPort})
+      .withWaitStrategy(Wait.forHttp('/', APP_PORT).forStatusCode(200))
       .start()
     started.push(ui)
 
     process.env[stackEnv.baseUrl] = uiUrl
-    process.env[stackEnv.apiUrl] = `http://${api.getHost()}:${api.getMappedPort(8080)}`
+    process.env[stackEnv.apiUrl] = `http://${api.getHost()}:${api.getMappedPort(APP_PORT)}`
     process.env[stackEnv.githubUrl] = githubUrl
     process.env[stackEnv.dbHost] = db.getHost()
     process.env[stackEnv.dbPort] = String(db.getMappedPort(DB_PORT))
     process.env[stackEnv.bruhBinary] = bruh
-    reportImages(bruh)
+    reportImages()
   } catch (error) {
     await stop(started)
     throw error
@@ -173,19 +174,21 @@ function isRegistryReference(image: string): boolean {
 }
 
 /** Prints which images and which `bruh` were tested, and writes the same to container-logs/images.md. */
-function reportImages(bruh: string): void {
+function reportImages(): void {
   const lines = [env.apiImage, env.uiImage, GITHUB_IMAGE, DB_IMAGE].map(image => `- \`${image}\`: \`${digestOf(image)}\``)
-  const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${versionOf(bruh)}\``, ''].join('\n')
+  const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${versionOf(env.bruhBinary)}\``, ''].join('\n')
   console.log(report)
   writeFileSync(path.join(outDir, 'images.md'), report)
 }
 
 /** The registry digest of a pulled image, or the local image ID for an image that was never pushed. */
 function digestOf(image: string): string {
-  const inspect = (format: string) =>
-    execFileSync('docker', ['image', 'inspect', '--format', format, image], {encoding: 'utf8'}).trim()
-  const repoDigest = inspect('{{join .RepoDigests " "}}').split(' ')[0]
-  return repoDigest ? repoDigest.slice(repoDigest.indexOf('@') + 1) : inspect('{{.Id}}')
+  const format = '{"digests":{{json .RepoDigests}},"id":"{{.Id}}"}'
+  const inspected = JSON.parse(
+    execFileSync('docker', ['image', 'inspect', '--format', format, image], {encoding: 'utf8'}),
+  ) as {digests: string[] | null; id: string}
+  const repoDigest = inspected.digests?.[0]
+  return repoDigest ? repoDigest.slice(repoDigest.indexOf('@') + 1) : inspected.id
 }
 
 async function stop(started: (StartedTestContainer | StartedNetwork)[]): Promise<void> {

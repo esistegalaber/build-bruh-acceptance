@@ -6,7 +6,7 @@ import path from 'node:path'
 import {env} from './env'
 
 /** Where the release of `bruh` lives; the repo is private, so `gh` must be signed in (or have `GH_TOKEN`). */
-export const BRUH_REPOSITORY = 'esistegalaber/build-bruh-cli'
+const BRUH_REPOSITORY = 'esistegalaber/build-bruh-cli'
 
 /** What a `bruh` run printed. */
 export type BruhResult = {exitCode: number; stdout: string; stderr: string}

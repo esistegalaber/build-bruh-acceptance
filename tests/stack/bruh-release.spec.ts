@@ -6,6 +6,7 @@ import {assetName, checksumOf, releaseTag, verifyChecksum} from '../../support/b
 import {expect, test} from '../../support/fixtures'
 
 const hash = 'a'.repeat(64)
+const hashB = 'b'.repeat(64)
 
 test.describe('resolving the released bruh', () => {
   test.describe('the asset name', () => {
@@ -30,9 +31,9 @@ test.describe('resolving the released bruh', () => {
   })
 
   test('checksumOf reads the line of a file, with or without the binary marker', () => {
-    const sums = `${hash}  bruh-linux-amd64\n${'b'.repeat(64)} *bruh-darwin-arm64\n`
+    const sums = `${hash}  bruh-linux-amd64\n${hashB} *bruh-darwin-arm64\n`
 
-    expect([checksumOf(sums, 'bruh-linux-amd64'), checksumOf(sums, 'bruh-darwin-arm64')]).toEqual([hash, 'b'.repeat(64)])
+    expect([checksumOf(sums, 'bruh-linux-amd64'), checksumOf(sums, 'bruh-darwin-arm64')]).toEqual([hash, hashB])
     expect(() => checksumOf(sums, 'bruh-windows-amd64.exe')).toThrow(/lists no/)
   })
 
