@@ -9,7 +9,6 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:dev": "STACK=dev playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",

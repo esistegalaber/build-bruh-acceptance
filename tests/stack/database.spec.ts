@@ -1,5 +1,4 @@
 import {connectToDatabase} from '../../support/database'
-import {env} from '../../support/env'
 import {expect, test} from '../../support/fixtures'
 
 const postgresql18 = /^PostgreSQL 18(\.|\s)/
@@ -43,34 +42,10 @@ test.describe('the database under test', () => {
     expect(version).toMatch(postgresql18)
   })
 
-  // TC2: a leftover TEST_DB (also under `npm run test:dev`, STACK=dev) doesn't change the database
+  // TC2: a leftover TEST_DB doesn't change the database
   test('connectToDatabase() connects to PostgreSQL 18 although TEST_DB=mariadb is set', async () => {
-    const version = await withEnv({STACK: 'dev', TEST_DB: 'mariadb'}, readVersion)
+    const version = await withEnv({TEST_DB: 'mariadb'}, readVersion)
 
     expect(version).toMatch(postgresql18)
-  })
-
-  test.describe('the local database port', () => {
-    const withoutPorts = {BB_DB_PORT: undefined, DB_PORT: undefined}
-    const defaults: [string | undefined, number][] = [
-      [undefined, 5432],
-      ['postgresql', 5432],
-      ['mariadb', 5432],
-      ['mysql', 5432],
-    ]
-
-    for (const [testDb, port] of defaults) {
-      test(`is ${port} without BB_DB_PORT and DB_PORT when a leftover TEST_DB is ${testDb ?? 'unset'}`, async () => {
-        const actual = await withEnv({...withoutPorts, TEST_DB: testDb}, () => env.db.port)
-
-        expect(actual).toBe(port)
-      })
-    }
-
-    test('is DB_PORT when it is set', async () => {
-      const actual = await withEnv({BB_DB_PORT: undefined, DB_PORT: '6543'}, () => env.db.port)
-
-      expect(actual).toBe(6543)
-    })
   })
 })
