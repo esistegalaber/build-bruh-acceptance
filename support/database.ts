@@ -61,6 +61,15 @@ function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`
 }
 
+/**
+ * STUB (task 02-journey-stack): the empty start, still a no-op. Will run one TRUNCATE of every table but flyway_schema_history
+ * (RESTART IDENTITY, CASCADE) and no test data.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function emptyDatabase(connection: DatabaseConnection): Promise<void> {
+  return Promise.resolve()
+}
+
 let testData: Promise<string> | undefined
 
 /**

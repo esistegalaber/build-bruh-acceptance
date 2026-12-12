@@ -1,7 +1,7 @@
 // Specs import `test` and `expect` from here, not from @playwright/test. Page objects and shared
 // helpers are fixtures, so a spec asks for what it needs: `async ({homePage}) => ...`.
 import {type APIRequestContext, test as base, expect} from '@playwright/test'
-import {connectToDatabase, type DatabaseConnection, resetDatabase} from './database'
+import {connectToDatabase, type DatabaseConnection, emptyDatabase, resetDatabase} from './database'
 import {env} from './env'
 import {BuildSetsPage} from './pages/build-sets.page'
 import {BuildsPage} from './pages/builds.page'
@@ -13,9 +13,18 @@ import {HomePage} from './pages/home.page'
 import {ProjectsPage} from './pages/projects.page'
 import {ServersPage} from './pages/servers.page'
 
+/** What a `bruh` run printed. */
+export type BruhResult = {exitCode: number; stdout: string; stderr: string}
+
 type TestFixtures = {
   /** Automatic: every test starts from data/testdata.sql. */
   resetDatabase: void
+  /** Automatic: every test starts with every table but flyway_schema_history empty. */
+  emptyStart: void
+  /** STUB: signs in through the UI's GitHub button as the fake GitHub's user `login`, and waits for /home. */
+  signIn: (login: string) => Promise<void>
+  /** STUB: runs the released `bruh` against the API with the Team token `token`. */
+  bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
   /** Calls the API directly, for example to create data a test needs or to check a result. */
   api: APIRequestContext
   homePage: HomePage
@@ -61,6 +70,24 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     {auto: true},
   ],
+
+  emptyStart: [
+    async ({database}, use) => {
+      await emptyDatabase(database)
+      await use()
+    },
+    {auto: true},
+  ],
+
+  // eslint-disable-next-line no-empty-pattern
+  signIn: async ({}, use) => {
+    await use(() => Promise.reject(new Error('not implemented: signIn()')))
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  bruh: async ({}, use) => {
+    await use(() => Promise.reject(new Error('not implemented: bruh()')))
+  },
 
   api: async ({playwright}, use) => {
     const api = await playwright.request.newContext({baseURL: env.apiUrl})
