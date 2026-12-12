@@ -1,38 +1,22 @@
-// Specs import `test` and `expect` from here, not from @playwright/test. Page objects and shared
-// helpers are fixtures, so a spec asks for what it needs: `async ({homePage}) => ...`.
-import {type APIRequestContext, test as base, expect} from '@playwright/test'
-import {connectToDatabase, type DatabaseConnection, resetDatabase} from './database'
+// Specs import `test` and `expect` from here, not from @playwright/test. Shared helpers are fixtures, so a spec
+// asks for what it needs: `async ({signIn, bruh}) => ...`.
+import {test as base, expect} from '@playwright/test'
+import {type BruhResult, runBruh} from './bruh'
+import {connectToDatabase, type DatabaseConnection, emptyDatabase} from './database'
 import {env} from './env'
-import {BuildSetsPage} from './pages/build-sets.page'
-import {BuildsPage} from './pages/builds.page'
-import {Alert} from './pages/components/alert'
-import {SideNav} from './pages/components/side-nav'
-import {DeploymentsPage} from './pages/deployments.page'
-import {EditBuildSetPage} from './pages/edit-build-set.page'
-import {HomePage} from './pages/home.page'
-import {ProjectsPage} from './pages/projects.page'
-import {ServersPage} from './pages/servers.page'
+import {type FakeLogin} from './fake-github/users'
 
 type TestFixtures = {
-  /** Automatic: every test starts from data/testdata.sql. */
-  resetDatabase: void
-  /** Calls the API directly, for example to create data a test needs or to check a result. */
-  api: APIRequestContext
-  homePage: HomePage
-  projectsPage: ProjectsPage
-  buildsPage: BuildsPage
-  buildSetsPage: BuildSetsPage
-  editBuildSetPage: EditBuildSetPage
-  deploymentsPage: DeploymentsPage
-  serversPage: ServersPage
-  /** The alert panel above every page */
-  alert: Alert
-  /** The navigation "Main" in the side bar */
-  sideNav: SideNav
+  /** Automatic: every test starts with every table but flyway_schema_history empty. */
+  emptyStart: void
+  /** Signs in through the UI's GitHub button as the fake GitHub's user `login`, and waits for /home. */
+  signIn: (login: FakeLogin) => Promise<void>
+  /** Runs the released `bruh` against the API with the Team token `token`. */
+  bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
 }
 
 type WorkerFixtures = {
-  /** One connection to the API's database per worker, for the resets. */
+  /** One connection to the API's database per worker, for the empty start and for checks. */
   database: DatabaseConnection
 }
 
@@ -54,49 +38,27 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     {scope: 'worker'},
   ],
 
-  resetDatabase: [
+  emptyStart: [
     async ({database}, use) => {
-      await resetDatabase(database)
+      await emptyDatabase(database)
       await use()
     },
     {auto: true},
   ],
 
-  api: async ({playwright}, use) => {
-    const api = await playwright.request.newContext({baseURL: env.apiUrl})
-    await use(api)
-    await api.dispose()
+  signIn: async ({page}, use) => {
+    await use(async login => {
+      await page.goto('/login')
+      await page.getByRole('link', {name: 'GitHub'}).click()
+      // The fake GitHub's page lists one link per user (support/fake-github/stubs.ts)
+      await page.getByRole('link', {name: login, exact: true}).click()
+      await page.waitForURL(/\/home$/)
+    })
   },
 
-  // Page objects, one per page (support/pages/)
-  homePage: async ({page}, use) => {
-    await use(new HomePage(page))
-  },
-  projectsPage: async ({page}, use) => {
-    await use(new ProjectsPage(page))
-  },
-  buildsPage: async ({page}, use) => {
-    await use(new BuildsPage(page))
-  },
-  buildSetsPage: async ({page}, use) => {
-    await use(new BuildSetsPage(page))
-  },
-  editBuildSetPage: async ({page}, use) => {
-    await use(new EditBuildSetPage(page))
-  },
-  deploymentsPage: async ({page}, use) => {
-    await use(new DeploymentsPage(page))
-  },
-  serversPage: async ({page}, use) => {
-    await use(new ServersPage(page))
-  },
-
-  // Shared parts of every page (support/pages/components/)
-  alert: async ({page}, use) => {
-    await use(new Alert(page))
-  },
-  sideNav: async ({page}, use) => {
-    await use(new SideNav(page))
+  // eslint-disable-next-line no-empty-pattern
+  bruh: async ({}, use) => {
+    await use((args, {token}) => runBruh(env.bruhBinary, args, {url: env.apiUrl, token}))
   },
 })
 

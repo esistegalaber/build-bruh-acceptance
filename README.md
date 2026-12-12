@@ -6,35 +6,30 @@ live [build-bruh-api](https://github.com/esistegalaber/build-bruh-api) and
 
 ## Running
 
-Needs Node (`.nvmrc`) and Docker. No checkouts of the other projects, no JDK.
+Needs Node (`.nvmrc`), Docker and the GitHub CLI `gh`, signed in (`gh auth login`) with access to the private
+build-bruh-cli and its releases, unless you set `BRUH_BINARY`. No checkouts of the other projects, no JDK.
 
 1. Install: `nvm use`, `npm ci`, then `npm run browsers:install` (once, downloads Chromium).
-2. `npm test`
+2. `docker login ghcr.io` (a token with `read:packages`): the images are private. Not needed for images you built yourself.
+3. `npm test`
 
-`npm test` starts the published images of the API and the UI (`main` by default) and a throwaway database
-(PostgreSQL 18) with
-[Testcontainers](https://node.testcontainers.org), on random ports, and runs the tests in Chromium. Before
-**each** test it resets that database to this repo's `data/testdata.sql`. Afterwards the containers are
-removed. Your local database and any dev servers you run are not touched. At the start it prints which images
-it tests, with their digests; the API's and the UI's logs go to `container-logs/`.
+`npm test` starts the published images of the API and the UI (`main` by default), a fake GitHub
+([WireMock](https://wiremock.org)) and a throwaway database (PostgreSQL 18) with
+[Testcontainers](https://node.testcontainers.org), on their own network, and runs the tests in Chromium. The API
+is pointed at the fake GitHub with environment variables only: no real provider is called. It also resolves
+`bruh`, the CLI (see below). Before **each** test it empties every table of the database but
+`flyway_schema_history`: a test starts with no data at all and creates what it needs. Afterwards the containers
+are removed. Your local database and any dev servers you run are not touched. At the start it prints which images
+and which `bruh` it tests, with their digests and version; the API's, the UI's and the fake GitHub's logs go to
+`container-logs/`.
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
 A hand-started CI run runs the suite once, in the job `Acceptance tests`.
 
-To test against the dev servers you already run (the UI's `npm start` on `:4200`, the API on `:8080`),
-use `npm run test:dev`. That starts nothing: it resets whatever database `DB_HOST` and `DB_PORT` point at, with
-PostgreSQL. Without `DB_PORT` the port is `5432`, so against a local PostgreSQL 18 on `:5432` (the workspace's
-`docker compose up -d` starts one) plain `npm run test:dev` is enough. The test that checks which database runs
-(`tests/stack/`) expects PostgreSQL 18.
-
-> **`npm run test:dev` resets the database the dev API uses: by default the local `build_bruh`, all of whose
-> data it deletes.**
-
 | Script | What it does |
 |---|---|
 | `npm test` | Runs all tests headless, against the images |
-| `npm run test:dev` | The same, against the dev servers already running on `:4200` and `:8080` |
 | `npm run test:headed` | The same, with a visible browser |
 | `npm run test:ui` | Playwright's UI mode: pick, watch and debug tests |
 | `npm run report` | Opens the HTML report of the last run (with traces of failed tests) |
@@ -43,40 +38,64 @@ PostgreSQL. Without `DB_PORT` the port is `5432`, so against a local PostgreSQL 
 
 ## Configuration
 
-`support/env.ts` reads these variables. The test data is always this repo's own `data/testdata.sql`.
+`support/env.ts` reads these variables.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
-| `DB_HOST`, `DB_PORT` | `localhost`, `5432` | `test:dev` only: the dev API's database, for the reset |
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The database credentials (also those of the throwaway database) |
+| `BRUH_BINARY` | none | A `bruh` binary to use, e.g. one you built from build-bruh-cli; nothing is downloaded |
+| `BRUH_VERSION` | `latest` | Without `BRUH_BINARY`: the build-bruh-cli release to download (`v0.1.0` or `0.1.0`) |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The credentials of the throwaway database |
 
 Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`) or an image you
 built yourself (`build-bruh-ui:dev`). Registry references
 (`ghcr.io/...`) are pulled on every run, because tags like `main` move; local ones are used as they are.
 
+**`bruh`** is the released CLI, the way a pipeline uses it. `BRUH_BINARY` names a binary; otherwise `npm test` runs
+`gh release download` for `BRUH_VERSION` (`latest` by default) into `.bruh/` (git-ignored), for your platform, and
+checks the file against the release's `SHA256SUMS`. The run's header names its version.
+
+## The fake GitHub
+
+A WireMock container (the image is named once, `GITHUB_IMAGE` in `support/stack.ts`) stands in for GitHub. The API's
+`github` registration points at it (`SPRING_SECURITY_OAUTH2_CLIENT_*`, `BUILDBRUH_AUTH_GITHUB_ORGANISATIONS_URI`); the
+client id and secret are dummy values. Its **fixed users** live in `support/fake-github/users.ts`, the one source
+of the stubs and of the tests:
+
+| Login | Organisations (Teams besides the Solo-Team) |
+|---|---|
+| `alice` | `acme` |
+| `bob` | `globex` |
+| `carol` | `acme`, `globex` |
+
+The stubs are stateless: the code of the sign-in is the user's login, and the access token is that code. The
+authorize page lists a link per user. Nothing needs resetting between tests. A new user is one entry in `users.ts`.
+
 ## Writing tests
 
-- Specs go in `tests/<feature>/` as `*.spec.ts` (one folder per UI feature, `tests/journeys/` for flows
-  across pages, `tests/stack/` for checks of the system under test itself, e.g. which database runs).
-- Import `test` and `expect` from `support/fixtures.ts`, not from `@playwright/test`. It provides the
-  page objects (`support/pages/`) and an `api` request context as fixtures.
-- Page objects hold locators and actions, specs hold the assertions.
-- Every test starts from `data/testdata.sql`: an automatic fixture resets the database before
-  each test. Tests may create, change or delete any data, including baseline rows, and don't clean up
-  afterwards. Fixed names are fine. Never assert on IDs the API generates.
-- `data/testdata.sql` belongs to this repo. It was copied from build-bruh-api's
-  `src/test/resources/testdata.sql` (the header names the commit) and doesn't follow changes to that file.
-  A table added in a build-bruh-api migration needs no line in it: the reset truncates every table first.
+- Specs go in `tests/<feature>/` as `*.spec.ts` (`tests/journeys/` for flows across pages and the CLI,
+  `tests/smoke/` for the first steps, `tests/stack/` for checks of the system under test itself, e.g. which
+  database runs or what the fake GitHub answers).
+- Import `test` and `expect` from `support/fixtures.ts`, not from `@playwright/test`. It provides:
+  - `signIn(login)`: opens `/login`, clicks the GitHub button, picks the fake user (`'alice'`, `'bob'`, `'carol'`)
+    and waits for `/home`.
+  - `bruh(args, {token})`: runs the released `bruh` against the API with that Team token and returns `{exitCode, stdout, stderr}`.
+  - `database`: a connection to the API's database, for checks.
+- Every test starts with an empty database: an automatic fixture empties it before each test. Journeys create
+  everything they need (sign in, create a token, a build, ...) and don't clean up afterwards. Fixed names are
+  fine. Never assert on IDs the API generates.
 - The tests run one at a time (`workers: 1`) until there is a database per worker.
 - Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
 
 ## CI
 
-`.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API
-and one for the UI): it checks out only this repo and runs `npx playwright test` against the published
-images. The job summary names the images and their digests. The HTML report and `container-logs/` are kept as
+`.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API,
+one for the UI and a `bruh_version`, `latest` by default): it checks out only this repo, logs in to ghcr.io and runs
+`npx playwright test` against the published images. The repo secret `ACCEPTANCE_TOKEN`, a classic personal access
+token with `repo` and `read:packages`, serves both: the ghcr.io login (the images are private) and `GH_TOKEN` for
+`gh release download` of the private build-bruh-cli. The job summary names the images with their digests and the
+version of `bruh`. The HTML report and `container-logs/` are kept as
 the `playwright-report` artifact.
 
 `.github/workflows/checks.yml` runs `npm run typecheck` and `npm run lint -- --max-warnings 0` on pull
@@ -89,16 +108,16 @@ The suite runs against the images of the API and the UI that you name; the defau
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
 ```bash
-gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0
+gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f bruh_version=v0.1.0
 ```
 
-Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the two tags. Leave one at `main` to
+Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (and optionally a `bruh` release). Leave one at `main` to
 test a single image against the other project's `main`.
 
 **Locally:**
 
 ```bash
-API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:sha-abc1234 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:1.2.0 npm test
+API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:sha-abc1234 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:1.2.0 BRUH_VERSION=v0.1.0 npm test
 ```
 
 Which states can be tested:

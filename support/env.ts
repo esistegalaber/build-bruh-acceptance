@@ -1,18 +1,27 @@
-// Where the system under test lives (#16). `npm test`: Docker images that support/stack.ts starts on random
-// ports; it passes their URLs and the database port on through the variables in `stackEnv`. `npm run
-// test:dev` (STACK=dev): the dev servers that already run on localhost, and the local database (DB_*).
+// Where the system under test lives. `npm test`: Docker images that support/stack.ts starts on random ports;
+// it passes their URLs, the database port and the `bruh` binary on through the variables in `stackEnv`.
 // The values are read on every access, because globalSetup sets them after this module has loaded.
-import path from 'node:path'
 
 /** The variables support/stack.ts sets for the tests (the workers inherit them). */
 export const stackEnv = {
   baseUrl: 'BB_BASE_URL',
   apiUrl: 'BB_API_URL',
+  githubUrl: 'BB_GITHUB_URL',
   dbHost: 'BB_DB_HOST',
   dbPort: 'BB_DB_PORT',
+  bruhBinary: 'BB_BRUH_BINARY',
 } as const
 
 const variable = (name: string): string | undefined => process.env[name] || undefined
+
+/** A variable only support/stack.ts sets: reading it without a stack is a mistake worth a clear message. */
+function started(name: string): string {
+  const value = variable(name)
+  if (value === undefined) {
+    throw new Error(`${name} is not set: the stack starts in globalSetup (support/stack.ts), run the tests with \`npm test\``)
+  }
+  return value
+}
 
 export const env = {
   /** The images `npm test` runs: any reference, a registry one (always pulled) or a local one. */
@@ -23,29 +32,46 @@ export const env = {
     return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
   },
 
-  /** Where the browser opens the app: the UI container, or the UI's `npm start` (which proxies `/api`). */
-  get baseUrl(): string {
-    return variable(stackEnv.baseUrl) ?? 'http://localhost:4200'
+  /** A `bruh` binary to use instead of downloading a release. */
+  get bruhBinaryOverride(): string | undefined {
+    return variable('BRUH_BINARY')
   },
-  /** The API, for direct calls from tests. */
-  get apiUrl(): string {
-    return variable(stackEnv.apiUrl) ?? 'http://localhost:8080'
+  /** The release of `bruh` to download: a tag (`v0.1.0` or `0.1.0`) or `latest`. */
+  get bruhVersion(): string {
+    return variable('BRUH_VERSION') ?? 'latest'
   },
 
-  /**
-   * The API's PostgreSQL database, reset to `testDataSql` before every test: the throwaway container, or with
-   * `test:dev` the local `build_bruh` (DB_*), which the dev API reads too. Without a port set, the local
-   * database's port is 5432.
-   */
-  get db() {
+  /** Where the browser opens the app: the UI container. */
+  get baseUrl(): string {
+    return started(stackEnv.baseUrl)
+  },
+  /** The API, for direct calls from tests and for `bruh`. */
+  get apiUrl(): string {
+    return started(stackEnv.apiUrl)
+  },
+  /** The fake GitHub's address from the host (WireMock's admin API and the authorize page). */
+  get githubUrl(): string {
+    return started(stackEnv.githubUrl)
+  },
+  /** The `bruh` binary the stack resolved: `BRUH_BINARY` or the downloaded release. */
+  get bruhBinary(): string {
+    return started(stackEnv.bruhBinary)
+  },
+
+  /** The credentials the throwaway database is created with (support/stack.ts) and the tests connect with. */
+  get dbCredentials() {
     return {
-      host: variable(stackEnv.dbHost) ?? variable('DB_HOST') ?? 'localhost',
-      port: Number(variable(stackEnv.dbPort) ?? variable('DB_PORT') ?? 5432),
       user: variable('DB_USER') ?? 'build_bruh',
       password: variable('DB_PASSWORD') ?? 'build_bruh',
       database: variable('DB_NAME') ?? 'build_bruh',
     }
   },
-  /** This repo's own test data (build-bruh-acceptance#14), not build-bruh-api's copy. */
-  testDataSql: path.resolve(import.meta.dirname, '..', 'data', 'testdata.sql'),
+  /** The API's PostgreSQL database, emptied before every test: the throwaway container. */
+  get db() {
+    return {
+      ...this.dbCredentials,
+      host: started(stackEnv.dbHost),
+      port: Number(started(stackEnv.dbPort)),
+    }
+  },
 }

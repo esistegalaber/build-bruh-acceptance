@@ -4,7 +4,7 @@ const isCI = !!process.env.CI
 
 export default defineConfig({
   testDir: './tests',
-  // Every test resets the one shared database, so a second worker would have its data wiped mid-test.
+  // Every test empties the one shared database, so a second worker would have its data wiped mid-test.
   // Parallel runs need a database per worker.
   fullyParallel: false,
   workers: 1,
@@ -12,8 +12,8 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', {open: 'never'}]] : [['list'], ['html', {open: 'never'}]],
 
-  // Starts the API, the UI and a throwaway PostgreSQL database from Docker images
-  // and stops them afterwards (its returned function is the teardown); does nothing with STACK=dev (`npm run test:dev`). See support/stack.ts.
+  // Starts the fake GitHub, the API, the UI and a throwaway PostgreSQL database from Docker images, and resolves
+  // `bruh`; stops the containers afterwards (its returned function is the teardown). See support/stack.ts.
   globalSetup: './support/stack.ts',
 
   use: {
@@ -24,7 +24,7 @@ export default defineConfig({
   },
 
   projects: [
-    // Every test resets the database itself (the automatic `resetDatabase` fixture in support/fixtures.ts).
+    // Every test empties the database itself (the automatic `emptyStart` fixture in support/fixtures.ts).
     {
       name: 'chromium',
       use: {...devices['Desktop Chrome']},

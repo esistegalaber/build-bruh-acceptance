@@ -10,13 +10,18 @@ on:
       ui_tag:
         description: 'build-bruh-ui image tag: main, sha-<7> or a release X.Y.Z'
         default: main
+      bruh_version:
+        description: 'build-bruh-cli release of bruh: latest or a tag such as v0.1.0'
+        default: latest
 
 permissions:
   contents: read
 
-# Runs the suite against the published images of the API and the UI (#16): support/stack.ts starts them
-# and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest). No checkout of the
-# other repos, no JDK. The database is PostgreSQL 18.
+# Runs the suite against the published images of the API and the UI: support/stack.ts starts them, a fake GitHub
+# and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest), and downloads the
+# released bruh with gh. No checkout of the other repos, no JDK. The database is PostgreSQL 18.
+# The secret ACCEPTANCE_TOKEN is a classic PAT with repo and read:packages: it logs in to ghcr.io (the images are
+# private) and lets gh download the release of the private build-bruh-cli.
 # Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
 jobs:
   acceptance:
@@ -26,8 +31,16 @@ jobs:
     env:
       API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}
       UI_IMAGE: ghcr.io/esistegalaber/build-bruh-ui:${{ inputs.ui_tag || 'main' }}
+      BRUH_VERSION: ${{ inputs.bruh_version || 'latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.ACCEPTANCE_TOKEN }}
 
       - name: Use Node.js (.nvmrc)
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,6 +63,8 @@ jobs:
 
       - name: Acceptance tests
         run: npx playwright test
+        env:
+          GH_TOKEN: ${{ secrets.ACCEPTANCE_TOKEN }}
 
       # "A run names what it tested": the image references and digests support/stack.ts wrote
       - name: Images under test

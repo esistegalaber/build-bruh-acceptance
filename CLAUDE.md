@@ -4,15 +4,17 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 
 ## Gotchas
 
-- **`npm run test:dev` wipes the database the dev API uses** (by default the local `build_bruh`). Ask before running it. `npm test` uses a throwaway database and is always safe.
+- **`npm test` uses throwaway containers** (database, fake GitHub, API, UI) and is always safe; it never touches your local stack. It needs `gh` signed in (or `BRUH_BINARY`) and a `docker login ghcr.io`.
 - **Run `npm run typecheck` and `npm run lint` after every change.** Playwright doesn't type-check, and the lint catches a missing `await`. CI fails on warnings too.
 - **Import `test` and `expect` from `support/fixtures.ts`**, never from `@playwright/test`.
-- **Page objects hold locators and actions, never `expect`.** Specs get them as fixtures, never with `new`. A new page object needs an entry in `support/fixtures.ts`.
+- **Sign in with the `signIn(login)` fixture** as one of the fixed fake GitHub users in `support/fake-github/users.ts` (`alice`: `acme`, `bob`: `globex`, `carol`: both). It is the one source of the WireMock stubs: a new user is one entry there. The code of the sign-in is the login, so the stubs are stateless and need no reset.
+- **The UI's host port is reserved before the API starts** (`support/stack.ts`): the API's `…GITHUB_REDIRECT_URI` must be the browser's (the UI's) address, and the session cookie only matches that origin. Start order stays db, fake GitHub, API, UI.
+- **`bruh` is the released CLI,** from `BRUH_BINARY` or `gh release download` of `BRUH_VERSION` into `.bruh/` (checked against `SHA256SUMS`); run it with the `bruh(args, {token})` fixture, never from a spec directly. Its asset names come from build-bruh-cli's release workflow.
 - **Locate by role, label or text**, `getByTestId()` only where nothing else works. If the UI has no handle, add one in build-bruh-ui (a separate PR), preferably a role or label.
 - **Icons are ligature text**, so a card's text includes icon names (`inventory_290Builds`). Match exact child texts, not `toContainText` on the whole card.
 - **Never assert on generated IDs or on timestamp formats.**
-- **`data/testdata.sql` belongs to this repo** and doesn't follow the API's copy; don't sync it. A new API table needs no line in it: the reset truncates every table first.
-- **`workers: 1` stays:** a reset empties every table, so a second worker would lose its data mid-test.
+- **Every test starts with an empty database:** an automatic fixture truncates every table but `flyway_schema_history` (`RESTART IDENTITY CASCADE`, one statement, as the API inserts asynchronously). There is no test data; a journey builds its state through the UI, the API or `bruh`.
+- **`workers: 1` stays:** the empty start truncates every table, so a second worker would lose its data mid-test.
 - **`support/env.ts` uses getters** because `globalSetup` sets the `BB_*` variables after the module has loaded. Don't turn them into constants.
 - **The database is PostgreSQL 18 only**, named in one place, `DB_IMAGE` in `support/stack.ts`. There is no `TEST_DB`.
 - **Dependencies are pinned to exact versions.** Upgrade `@playwright/test` and the browsers together (`npm run browsers:install`).
