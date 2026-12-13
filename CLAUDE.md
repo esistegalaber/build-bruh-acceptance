@@ -14,7 +14,7 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 - **Locate by role, label or text**, `getByTestId()` only where nothing else works. If the UI has no handle, add one in build-bruh-ui (a separate PR), preferably a role or label.
 - **Icons are ligature text**, so a card's text includes icon names (`inventory_290Builds`). Match exact child texts, not `toContainText` on the whole card.
 - **Never assert on generated IDs or on timestamp formats.**
-- **Every test starts with an empty database:** an automatic fixture truncates every table but `flyway_schema_history` (`RESTART IDENTITY CASCADE`, one statement, as the API inserts asynchronously). There is no test data; a journey builds its state through the UI, the API or `bruh`.
+- **Every test starts with an empty database:** an automatic fixture truncates every table but `flyway_schema_history` (`RESTART IDENTITY CASCADE`, one statement, so foreign keys dictate no order and a new table needs no line). There is no test data; a journey builds its state through the UI, the API or `bruh`.
 - **`workers: 1` stays:** the empty start truncates every table, so a second worker would lose its data mid-test.
 - **`support/env.ts` uses getters** because `globalSetup` sets the `BB_*` variables after the module has loaded. Don't turn them into constants.
 - **The database is PostgreSQL 18 only**, named in one place, `DB_IMAGE` in `support/stack.ts`. There is no `TEST_DB`.

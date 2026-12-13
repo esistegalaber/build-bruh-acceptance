@@ -30,11 +30,8 @@ test.describe('Team onboarding', () => {
       expect(result.exitCode, result.stderr).toBe(0)
       await page.getByRole('link', {name: 'Builds', exact: true}).click()
       await page.waitForURL(/\/builds$/)
-      // the API stores builds asynchronously, so look again until the build shows
-      await expect(async () => {
-        await page.reload()
-        await expect(buildsCount).toHaveText('1 build', {timeout: 2_000})
-      }).toPass()
+
+      await expect(buildsCount).toHaveText('1 build')
     })
 
     await test.step('TC2: she revokes ci and its row shows Revoked', async () => {
