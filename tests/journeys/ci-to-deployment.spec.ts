@@ -37,11 +37,8 @@ test.describe('CI to deployment', () => {
     await test.step('TC1: the Builds page shows 3 builds', async () => {
       await page.getByRole('link', {name: 'Builds', exact: true}).click()
       await page.waitForURL(/\/builds$/)
-      // the API stores builds asynchronously, so look again until all of them show
-      await expect(async () => {
-        await page.reload()
-        await expect(buildsCount).toHaveText('3 builds', {timeout: 2_000})
-      }).toPass()
+
+      await expect(buildsCount).toHaveText('3 builds')
     })
 
     await test.step('TC2: she opens a new build set and names it staging', async () => {
@@ -88,11 +85,8 @@ test.describe('CI to deployment', () => {
     await test.step('TC3: the Deployments page shows 1 deployment', async () => {
       await page.getByRole('link', {name: 'Deployments', exact: true}).click()
       await page.waitForURL(/\/deployments$/)
-      // the API may store the deployment asynchronously, so look again until it shows
-      await expect(async () => {
-        await page.reload()
-        await expect(page.getByRole('heading', {name: /^\d+ deployments?$/})).toHaveText('1 deployment', {timeout: 2_000})
-      }).toPass()
+
+      await expect(page.getByRole('heading', {name: /^\d+ deployments?$/})).toHaveText('1 deployment')
     })
 
     await test.step('TC3: its row expanded shows staging-01 with backend #2 and frontend #1, not backend #1', async () => {

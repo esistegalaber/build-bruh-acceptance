@@ -22,9 +22,8 @@ export async function connectToDatabase(): Promise<DatabaseConnection> {
  * The empty start: one TRUNCATE of every table but `flyway_schema_history`, so a table a new build-bruh-api
  * migration adds needs no line anywhere. It restarts the identity sequences and cascades.
  *
- * It is one statement on purpose: a build created through the API makes the API insert its project and branch
- * rows asynchronously, and the TRUNCATE takes the locks of all tables at once, so no insert lands between two
- * tables and fails with a foreign-key violation.
+ * It is one statement on purpose: one TRUNCATE covers every table at once, so the foreign keys dictate no
+ * order, and a table a new migration adds needs no line.
  */
 export async function emptyDatabase(connection: DatabaseConnection): Promise<void> {
   let statement = truncates.get(connection)
