@@ -6,8 +6,8 @@ live [build-bruh-api](https://github.com/esistegalaber/build-bruh-api) and
 
 ## Running
 
-Needs Node (`.nvmrc`), Docker and the GitHub CLI `gh`, signed in (`gh auth login`) with access to the private
-build-bruh-cli and its releases, unless you set `BRUH_BINARY`. No checkouts of the other projects, no JDK.
+Needs Node (`.nvmrc`) and Docker, and internet access to download `bruh` from the public build-bruh-releases (not
+needed with `BRUH_BINARY`). No `gh`, no token for that, no checkouts of the other projects, no JDK.
 
 1. Install: `nvm use`, `npm ci`, then `npm run browsers:install` (once, downloads Chromium).
 2. `docker login ghcr.io` (a token with `read:packages`): the images are private. Not needed for images you built yourself.
@@ -45,16 +45,20 @@ A hand-started CI run runs the suite once, in the job `Acceptance tests`.
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
 | `BRUH_BINARY` | none | A `bruh` binary to use, e.g. one you built from build-bruh-cli; nothing is downloaded |
-| `BRUH_VERSION` | `latest` | Without `BRUH_BINARY`: the build-bruh-cli release to download (`v0.1.0` or `0.1.0`) |
+| `BRUH_VERSION` | `latest` | Without `BRUH_BINARY`: the build-bruh-releases release of `bruh` to download (`v0.9.0` or `0.9.0`); `latest` is the highest published `bruh-vX.Y.Z` |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The credentials of the throwaway database |
 
 Any image reference works: a release (`:1.2.0`), one commit of `main` (`:sha-abc1234`) or an image you
 built yourself (`build-bruh-ui:dev`). Registry references
 (`ghcr.io/...`) are pulled on every run, because tags like `main` move; local ones are used as they are.
 
-**`bruh`** is the released CLI, the way a pipeline uses it. `BRUH_BINARY` names a binary; otherwise `npm test` runs
-`gh release download` for `BRUH_VERSION` (`latest` by default) into `.bruh/` (git-ignored), for your platform, and
-checks the file against the release's `SHA256SUMS`. The run's header names its version.
+**`bruh`** is the released CLI, the way a pipeline uses it. `BRUH_BINARY` names a binary; otherwise `npm test`
+downloads it anonymously from the public [build-bruh-releases](https://github.com/esistegalaber/build-bruh-releases)
+(tag `bruh-vX.Y.Z`) into `.bruh/bruh-vX.Y.Z/` (git-ignored), for your platform, and checks the file against the
+release's `SHA256SUMS`. `latest` (the default) is the highest published `bruh-vX.Y.Z` by semver, found with one call
+of the releases API (60 per hour anonymous; `BRUH_VERSION=v0.9.0` skips it); other products, drafts and
+pre-releases don't count. An unpublished `bruh` can't be downloaded: build it and set `BRUH_BINARY`. The run's
+header names its version.
 
 ## The fake GitHub
 
@@ -94,10 +98,10 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
 `.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API,
 one for the UI and a `bruh_version`, `latest` by default): it checks out only this repo, logs in to ghcr.io and runs
 `npx playwright test` against the published images. The repo secret `ACCEPTANCE_TOKEN`, a classic personal access
-token with `repo` and `read:packages`, serves both: the ghcr.io login (the images are private) and `GH_TOKEN` for
-`gh release download` of the private build-bruh-cli. The job summary names the images with their digests and the
-version of `bruh`. The HTML report and `container-logs/` are kept as
-the `playwright-report` artifact.
+token with `read:packages`, is only the ghcr.io login (the images are private); `bruh` is downloaded anonymously
+from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
+summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
+kept as the `playwright-report` artifact.
 
 `.github/workflows/checks.yml` runs `npm run typecheck` and `npm run lint -- --max-warnings 0` on pull
 requests, in the job `Typecheck and lint`. That is the check `main` requires.
@@ -109,16 +113,16 @@ The suite runs against the images of the API and the UI that you name; the defau
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
 ```bash
-gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f bruh_version=v0.1.0
+gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f bruh_version=v0.9.0
 ```
 
-Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (and optionally a `bruh` release). Leave one at `main` to
+Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (and optionally a published `bruh` release). Leave one at `main` to
 test a single image against the other project's `main`.
 
 **Locally:**
 
 ```bash
-API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:sha-abc1234 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:1.2.0 BRUH_VERSION=v0.1.0 npm test
+API_IMAGE=ghcr.io/esistegalaber/build-bruh-api:sha-abc1234 UI_IMAGE=ghcr.io/esistegalaber/build-bruh-ui:1.2.0 BRUH_VERSION=v0.9.0 npm test
 ```
 
 Which states can be tested:

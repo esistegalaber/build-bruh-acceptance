@@ -11,7 +11,7 @@ on:
         description: 'build-bruh-ui image tag: main, sha-<7> or a release X.Y.Z'
         default: main
       bruh_version:
-        description: 'build-bruh-cli release of bruh: latest or a tag such as v0.1.0'
+        description: 'a published release of bruh in build-bruh-releases: latest or a tag such as v0.9.0'
         default: latest
 
 permissions:
@@ -19,9 +19,10 @@ permissions:
 
 # Runs the suite against the published images of the API and the UI: support/stack.ts starts them, a fake GitHub
 # and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest), and downloads the
-# released bruh with gh. No checkout of the other repos, no JDK. The database is PostgreSQL 18.
-# The secret ACCEPTANCE_TOKEN is a classic PAT with repo and read:packages: it logs in to ghcr.io (the images are
-# private) and lets gh download the release of the private build-bruh-cli.
+# released bruh from the public build-bruh-releases, anonymously. No checkout of the other repos, no JDK. The
+# database is PostgreSQL 18.
+# The secret ACCEPTANCE_TOKEN is a classic PAT with read:packages (repo is no longer needed): it logs in to ghcr.io
+# only (the images are private).
 # Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
 jobs:
   acceptance:
@@ -63,8 +64,6 @@ jobs:
 
       - name: Acceptance tests
         run: npx playwright test
-        env:
-          GH_TOKEN: ${{ secrets.ACCEPTANCE_TOKEN }}
 
       # "A run names what it tested": the image references and digests support/stack.ts wrote
       - name: Images under test

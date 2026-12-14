@@ -4,12 +4,12 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 
 ## Gotchas
 
-- **`npm test` uses throwaway containers** (database, fake GitHub, API, UI) and is always safe; it never touches your local stack. It needs `gh` signed in (or `BRUH_BINARY`) and a `docker login ghcr.io`.
+- **`npm test` uses throwaway containers** (database, fake GitHub, API, UI) and is always safe; it never touches your local stack. It needs a `docker login ghcr.io` and internet access for `bruh` (or `BRUH_BINARY`); no `gh`, no token for `bruh`.
 - **Run `npm run typecheck` and `npm run lint` after every change.** Playwright doesn't type-check, and the lint catches a missing `await`. CI fails on warnings too.
 - **Import `test` and `expect` from `support/fixtures.ts`**, never from `@playwright/test`.
 - **Sign in with the `signIn(login)` fixture** as one of the fixed fake GitHub users in `support/fake-github/users.ts` (`alice`: `acme`, `bob`: `globex`, `carol`: both). It is the one source of the WireMock stubs: a new user is one entry there. The code of the sign-in is the login, so the stubs are stateless and need no reset.
 - **The UI's host port is reserved before the API starts** (`support/stack.ts`): the API's `…GITHUB_REDIRECT_URI` must be the browser's (the UI's) address, and the session cookie only matches that origin. Start order stays db, fake GitHub, API, UI.
-- **`bruh` is the released CLI,** from `BRUH_BINARY` or `gh release download` of `BRUH_VERSION` into `.bruh/` (checked against `SHA256SUMS`); run it with the `bruh(args, {token})` fixture, never from a spec directly. Its asset names come from build-bruh-cli's release workflow.
+- **`bruh` is the released CLI,** from `BRUH_BINARY` or an anonymous download from the public build-bruh-releases (tag `bruh-vX.Y.Z`) into `.bruh/bruh-vX.Y.Z/`, checked against `SHA256SUMS`. `BRUH_VERSION` `latest` is the highest published `bruh-vX.Y.Z` by semver from the releases API (not `releases/latest`: shared by all products); an unpublished version fails, use `BRUH_BINARY`; run it with the `bruh(args, {token})` fixture, never from a spec directly. Its asset names come from build-bruh-cli's release workflow.
 - **Journeys read a token's secret from `token-secret`, never the clipboard** (`TokensPage.create` does): Copy needs browser permissions and is flaky headless.
 - **Locate by role, label or text**, `getByTestId()` only where nothing else works. If the UI has no handle, add one in build-bruh-ui (a separate PR), preferably a role or label.
 - **Specs drive the UI through page objects** in `support/pages/`: one class per page, built on a `Page` (like `TokensPage`), with its navigation, locators and actions. Specs hold steps and assertions, no locators. A page's `open()` goes through `Nav` (`support/pages/nav.ts`); page objects expose locators and reads, specs keep the `expect`s. A spec that needs a page without one adds it in the same change.

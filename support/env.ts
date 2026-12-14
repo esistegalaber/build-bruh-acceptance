@@ -36,7 +36,7 @@ export const env = {
   get bruhBinaryOverride(): string | undefined {
     return variable('BRUH_BINARY')
   },
-  /** The release of `bruh` to download: a tag (`v0.1.0` or `0.1.0`) or `latest`. */
+  /** The release of `bruh` to download from build-bruh-releases: a version (`v0.9.0` or `0.9.0`) or `latest`, the highest published. */
   get bruhVersion(): string {
     return variable('BRUH_VERSION') ?? 'latest'
   },
