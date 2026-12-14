@@ -3,15 +3,11 @@ import {expect, type Page} from '@playwright/test'
 import {Nav} from './nav'
 
 export class TokensPage {
-  private readonly nav: Nav
-
-  constructor(readonly page: Page) {
-    this.nav = new Nav(page)
-  }
+  constructor(readonly page: Page) {}
 
   /** Opens the Tokens page through the side navigation. */
   async open(): Promise<void> {
-    await this.nav.open('tokens')
+    await new Nav(this.page).open('tokens')
   }
 
   /** Creates a token called `name`, reads its secret from the dialog, closes the dialog and returns the secret. */

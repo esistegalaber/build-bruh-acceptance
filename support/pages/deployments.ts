@@ -3,15 +3,11 @@ import {type Locator, type Page} from '@playwright/test'
 import {Nav} from './nav'
 
 export class DeploymentsPage {
-  private readonly nav: Nav
-
-  constructor(readonly page: Page) {
-    this.nav = new Nav(page)
-  }
+  constructor(readonly page: Page) {}
 
   /** Opens the Deployments page through the side navigation. */
   async open(): Promise<void> {
-    await this.nav.open('deployments')
+    await new Nav(this.page).open('deployments')
   }
 
   /** The heading with the number of deployments, e.g. "1 deployment". */
@@ -31,7 +27,12 @@ export class DeploymentsPage {
 
   /** The builds listed in the expanded row of the deployment to `server`. */
   buildsOf(server: string): Locator {
-    return this.rowTo(server).getByTestId('build-row')
+    return this.buildsIn(this.rowTo(server))
+  }
+
+  /** The build entries listed in an expanded `row`. */
+  private buildsIn(row: Locator): Locator {
+    return row.getByTestId('build-row')
   }
 
   /** The row of the deployment with the id `id` (the id `bruh deployment record` prints). */
@@ -41,12 +42,12 @@ export class DeploymentsPage {
 
   /** Expands the row of the deployment with the id `id`, so that its builds show. */
   async expandRow(id: string): Promise<void> {
-    await this.row(id).getByTestId(`deployment-${id}`).check()
+    await this.page.getByTestId(`deployment-${id}`).check()
   }
 
   /** The builds listed in the expanded row of the deployment with the id `id`. */
   rowBuilds(id: string): Locator {
-    return this.row(id).getByTestId('build-row')
+    return this.buildsIn(this.row(id))
   }
 
   /** The entries of `project` in the expanded row of the deployment with the id `id`. */

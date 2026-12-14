@@ -3,15 +3,11 @@ import {type Locator, type Page} from '@playwright/test'
 import {Nav} from './nav'
 
 export class ServersPage {
-  private readonly nav: Nav
-
-  constructor(readonly page: Page) {
-    this.nav = new Nav(page)
-  }
+  constructor(readonly page: Page) {}
 
   /** Opens the Servers page through the side navigation. */
   async open(): Promise<void> {
-    await this.nav.open('servers')
+    await new Nav(this.page).open('servers')
   }
 
   /** The heading with the number of servers, e.g. "1 server". */
