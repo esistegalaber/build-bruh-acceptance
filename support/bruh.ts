@@ -121,12 +121,13 @@ export async function resolveBruh(root: string): Promise<string> {
   const dir = path.join(root, '.bruh', tag)
   const asset = assetName()
   const binary = path.join(dir, asset)
-  const download = Buffer.from(await (await get(assetUrl(tag, asset))).arrayBuffer())
-  const sums = await (await get(assetUrl(tag, 'SHA256SUMS'))).text()
+  const [download, sums] = await Promise.all([
+    get(assetUrl(tag, asset)).then(async response => Buffer.from(await response.arrayBuffer())),
+    get(assetUrl(tag, 'SHA256SUMS')).then(response => response.text()),
+  ])
   mkdirSync(dir, {recursive: true})
   writeFileSync(binary, download)
-  writeFileSync(path.join(dir, 'SHA256SUMS'), sums)
-  verifyChecksum(binary, readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8'))
+  verifyChecksum(binary, sums)
   chmodSync(binary, 0o755)
   return binary
 }
