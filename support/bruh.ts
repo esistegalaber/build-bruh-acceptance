@@ -1,12 +1,17 @@
 // The released `bruh`: resolved once in globalSetup (support/stack.ts), run by the `bruh` fixture.
 import {execFileSync, spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {chmodSync, existsSync, mkdirSync, readFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {env} from './env'
 
-/** Where the release of `bruh` lives; the repo is private, so `gh` must be signed in (or have `GH_TOKEN`). */
-const BRUH_REPOSITORY = 'esistegalaber/build-bruh-cli'
+/** Where the public releases of `bruh` live (and of other products: tags `bruh-vX.Y.Z`, `contract-vX.Y.Z`). */
+const RELEASES_REPOSITORY = 'esistegalaber/build-bruh-releases'
+
+/** A release as the GitHub API lists it: the fields the resolution reads. */
+export type ReleaseInfo = {tag_name: string; draft: boolean; prerelease: boolean}
+
+const BRUH_TAG = /^bruh-v(\d+)\.(\d+)\.(\d+)$/
 
 /** What a `bruh` run printed. */
 export type BruhResult = {exitCode: number; stdout: string; stderr: string}
@@ -41,16 +46,69 @@ export function verifyChecksum(binary: string, sums: string): void {
   }
 }
 
-/** `v0.1.0` for `0.1.0`; `latest` and tags with a `v` stay as they are. */
+/** `bruh-v0.9.0` for `0.9.0` and `v0.9.0`; `latest` and a full tag stay as they are; anything else is refused. */
 export function releaseTag(version: string): string {
-  return /^\d/.test(version) ? `v${version}` : version
+  if (version === 'latest' || BRUH_TAG.test(version)) {
+    return version
+  }
+  const match = /^v?(\d+\.\d+\.\d+)$/.exec(version)
+  if (!match) {
+    throw new Error(`BRUH_VERSION ${version} is neither latest nor a version such as v0.9.0`)
+  }
+  return `bruh-v${match[1]}`
+}
+
+/** The highest published `bruh-vX.Y.Z` by semver: other products, drafts and pre-releases don't count. */
+export function latestBruhTag(releases: ReleaseInfo[]): string {
+  let best: {tag: string; parts: number[]} | undefined
+  for (const release of releases) {
+    const match = BRUH_TAG.exec(release.tag_name)
+    if (!match || release.draft || release.prerelease) {
+      continue
+    }
+    const parts = match.slice(1).map(Number)
+    if (!best || compareVersions(parts, best.parts) > 0) {
+      best = {tag: release.tag_name, parts}
+    }
+  }
+  if (!best) {
+    throw new Error(`${RELEASES_REPOSITORY} has no published bruh release (a tag bruh-vX.Y.Z): set BRUH_BINARY to a bruh you built`)
+  }
+  return best.tag
+}
+
+function compareVersions(a: number[], b: number[]): number {
+  const i = a.findIndex((part, index) => part !== b[index])
+  return i === -1 ? 0 : a[i] - b[i]
+}
+
+/** The public download URL of a release asset. */
+export function assetUrl(tag: string, file: string): string {
+  return `https://github.com/${RELEASES_REPOSITORY}/releases/download/${tag}/${file}`
+}
+
+async function get(url: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(url, init)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} for ${url}`)
+  }
+  return response
+}
+
+/** Resolves `latest` to the newest published `bruh-vX.Y.Z`: one anonymous call of the releases API. */
+async function latestPublishedTag(): Promise<string> {
+  const response = await get(`https://api.github.com/repos/${RELEASES_REPOSITORY}/releases?per_page=100`, {
+    headers: {Accept: 'application/vnd.github+json'},
+  })
+  return latestBruhTag((await response.json()) as ReleaseInfo[])
 }
 
 /**
- * The `bruh` the suite uses: `BRUH_BINARY`, else the release `BRUH_VERSION` (default `latest`) downloaded with `gh`
- * into `.bruh/<version>/` and checked against `SHA256SUMS`.
+ * The `bruh` the suite uses: `BRUH_BINARY`, else the public release `BRUH_VERSION` (default `latest`, the highest
+ * published `bruh-vX.Y.Z` of build-bruh-releases) downloaded anonymously into `.bruh/<tag>/` and checked against
+ * `SHA256SUMS`.
  */
-export function resolveBruh(root: string): string {
+export async function resolveBruh(root: string): Promise<string> {
   if (env.bruhBinaryOverride) {
     const binary = path.resolve(env.bruhBinaryOverride)
     if (!existsSync(binary)) {
@@ -58,16 +116,16 @@ export function resolveBruh(root: string): string {
     }
     return binary
   }
-  const tag = releaseTag(env.bruhVersion)
+  const requested = releaseTag(env.bruhVersion)
+  const tag = requested === 'latest' ? await latestPublishedTag() : requested
   const dir = path.join(root, '.bruh', tag)
   const asset = assetName()
-  mkdirSync(dir, {recursive: true})
-  execFileSync(
-    'gh',
-    ['release', 'download', ...(tag === 'latest' ? [] : [tag]), '-R', BRUH_REPOSITORY, '-p', asset, '-p', 'SHA256SUMS', '--dir', dir, '--clobber'],
-    {stdio: ['ignore', 'inherit', 'inherit']},
-  )
   const binary = path.join(dir, asset)
+  const download = Buffer.from(await (await get(assetUrl(tag, asset))).arrayBuffer())
+  const sums = await (await get(assetUrl(tag, 'SHA256SUMS'))).text()
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(binary, download)
+  writeFileSync(path.join(dir, 'SHA256SUMS'), sums)
   verifyChecksum(binary, readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8'))
   chmodSync(binary, 0o755)
   return binary

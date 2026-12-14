@@ -2,7 +2,7 @@ import {mkdtempSync, writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {assetName, checksumOf, releaseTag, verifyChecksum} from '../../support/bruh'
+import {assetName, assetUrl, checksumOf, latestBruhTag, releaseTag, verifyChecksum} from '../../support/bruh'
 import {expect, test} from '../../support/fixtures'
 
 const hash = 'a'.repeat(64)
@@ -26,8 +26,51 @@ test.describe('resolving the released bruh', () => {
     })
   })
 
-  test('the release tag gets its v, latest and tags with one stay', () => {
-    expect([releaseTag('0.1.0'), releaseTag('v0.1.0'), releaseTag('latest')]).toEqual(['v0.1.0', 'v0.1.0', 'latest'])
+  test('the release tag is bruh-vX.Y.Z for a version with or without its v, latest and a full tag stay', () => {
+    expect([releaseTag('0.9.0'), releaseTag('v0.9.0'), releaseTag('bruh-v0.9.0'), releaseTag('latest')]).toEqual([
+      'bruh-v0.9.0',
+      'bruh-v0.9.0',
+      'bruh-v0.9.0',
+      'latest',
+    ])
+    expect(() => releaseTag('nightly')).toThrow(/BRUH_VERSION/)
+  })
+
+  test('the asset URL is the public download of build-bruh-releases', () => {
+    expect(assetUrl('bruh-v0.9.0', 'SHA256SUMS')).toBe(
+      'https://github.com/esistegalaber/build-bruh-releases/releases/download/bruh-v0.9.0/SHA256SUMS',
+    )
+  })
+
+  test.describe('the latest bruh', () => {
+    const release = (tag_name: string, extra: {draft?: boolean; prerelease?: boolean} = {}) => ({
+      tag_name,
+      draft: false,
+      prerelease: false,
+      ...extra,
+    })
+
+    test('is the highest by semver, not the first or the newest listed', () => {
+      const releases = [release('bruh-v0.9.0'), release('bruh-v0.10.0'), release('bruh-v0.2.7')]
+
+      expect(latestBruhTag(releases)).toBe('bruh-v0.10.0')
+    })
+
+    test('ignores other products, drafts and pre-releases', () => {
+      const releases = [
+        release('contract-v1.0.0'),
+        release('bruh-v2.0.0', {draft: true}),
+        release('bruh-v1.5.0', {prerelease: true}),
+        release('bruh-v1.0.0-rc.1'),
+        release('bruh-v0.9.0'),
+      ]
+
+      expect(latestBruhTag(releases)).toBe('bruh-v0.9.0')
+    })
+
+    test('fails naming build-bruh-releases when none is published', () => {
+      expect(() => latestBruhTag([release('contract-v1.0.0')])).toThrow(/build-bruh-releases/)
+    })
   })
 
   test('checksumOf reads the line of a file, with or without the binary marker', () => {

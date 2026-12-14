@@ -49,7 +49,7 @@ const outDir = path.join(root, 'container-logs')
 
 export default async function globalSetup(): Promise<(() => Promise<void>) | undefined> {
   mkdirSync(outDir, {recursive: true})
-  const bruh = resolveBruh(root)
+  const bruh = await resolveBruh(root)
   const started: (StartedTestContainer | StartedNetwork)[] = []
   try {
     const network = await new Network().start()
