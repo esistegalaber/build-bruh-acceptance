@@ -1,13 +1,17 @@
 // The Servers page of the UI.
 import {type Locator, type Page} from '@playwright/test'
+import {Nav} from './nav'
 
 export class ServersPage {
-  constructor(readonly page: Page) {}
+  private readonly nav: Nav
 
-  /** Opens the Servers page, freshly loaded, so that it shows what the API holds now. */
+  constructor(readonly page: Page) {
+    this.nav = new Nav(page)
+  }
+
+  /** Opens the Servers page through the side navigation. */
   async open(): Promise<void> {
-    await this.page.goto('/servers')
-    await this.page.waitForURL(/\/servers$/)
+    await this.nav.open('servers')
   }
 
   /** The heading with the number of servers, e.g. "1 server". */

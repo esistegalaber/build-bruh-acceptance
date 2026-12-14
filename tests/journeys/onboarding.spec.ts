@@ -1,4 +1,6 @@
 import {expect, test} from '../../support/fixtures'
+import {BuildsPage} from '../../support/pages/builds'
+import {Nav} from '../../support/pages/nav'
 import {TokensPage} from '../../support/pages/tokens'
 
 const REGISTER = ['build', 'register', '--project', 'onboarding', '--branch', 'main']
@@ -6,15 +8,16 @@ const REGISTER = ['build', 'register', '--project', 'onboarding', '--branch', 'm
 test.describe('Team onboarding', () => {
   // TC1 and TC2 are the stages of one journey: the empty start runs per test, so they can't be separate tests
   test('a Team token made in the UI registers a build through bruh until it is revoked', async ({page, signIn, bruh}) => {
+    const nav = new Nav(page)
     const tokens = new TokensPage(page)
-    const buildsCount = page.getByRole('heading', {name: /^\d+ builds?$/})
+    const builds = new BuildsPage(page)
     let secret = ''
 
     await test.step('TC1: alice signs in and sees acme as her Team', async () => {
       await signIn('alice')
 
-      await page.getByRole('button', {name: 'Account menu'}).click()
-      await expect(page.getByRole('button', {name: 'acme', exact: true})).toBeVisible()
+      await nav.openUserMenu()
+      await expect(nav.team('acme')).toBeVisible()
     })
 
     await test.step('TC1: she creates the token ci on the Tokens page', async () => {
@@ -28,10 +31,9 @@ test.describe('Team onboarding', () => {
       const result = await bruh([...REGISTER, '--build-number', '1'], {token: secret})
 
       expect(result.exitCode, result.stderr).toBe(0)
-      await page.getByRole('link', {name: 'Builds', exact: true}).click()
-      await page.waitForURL(/\/builds$/)
+      await builds.open()
 
-      await expect(buildsCount).toHaveText('1 build')
+      await expect(builds.count).toHaveText('1 build')
     })
 
     await test.step('TC2: she revokes ci and its row shows Revoked', async () => {
@@ -47,11 +49,10 @@ test.describe('Team onboarding', () => {
     })
 
     await test.step('TC2: the Builds page, reloaded, still shows 1 build', async () => {
-      await page.getByRole('link', {name: 'Builds', exact: true}).click()
-      await page.waitForURL(/\/builds$/)
+      await builds.open()
       await page.reload()
 
-      await expect(buildsCount).toHaveText('1 build')
+      await expect(builds.count).toHaveText('1 build')
     })
   })
 })
