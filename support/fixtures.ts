@@ -1,6 +1,6 @@
 // Specs import `test` and `expect` from here, not from @playwright/test. Shared helpers are fixtures, so a spec
 // asks for what it needs: `async ({signIn, bruh}) => ...`.
-import {test as base, expect} from '@playwright/test'
+import {test as base, expect, type Page} from '@playwright/test'
 import {type BruhResult, runBruh} from './bruh'
 import {connectToDatabase, type DatabaseConnection, emptyDatabase} from './database'
 import {env} from './env'
@@ -10,7 +10,7 @@ type TestFixtures = {
   /** Automatic: every test starts with every table but flyway_schema_history empty. */
   emptyStart: void
   /** Signs in through the UI's GitHub button as the fake GitHub's user `login`, and waits for /home. */
-  signIn: (login: FakeLogin) => Promise<void>
+  signIn: (login: FakeLogin, page?: Page) => Promise<void>
   /** Runs the released `bruh` against the API with the Team token `token`. */
   bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
 }
@@ -47,7 +47,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   signIn: async ({page}, use) => {
-    await use(async login => {
+    await use(async (login, onPage) => {
+      if (onPage) {
+        throw new Error('not implemented')
+      }
       await page.goto('/login')
       await page.getByRole('link', {name: 'GitHub'}).click()
       // The fake GitHub's page lists one link per user (support/fake-github/stubs.ts)
