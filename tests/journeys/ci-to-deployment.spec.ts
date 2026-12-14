@@ -1,5 +1,9 @@
 import {writeFileSync} from 'node:fs'
 import {expect, test} from '../../support/fixtures'
+import {BuildSetEditorPage} from '../../support/pages/build-set-editor'
+import {BuildSetsPage} from '../../support/pages/build-sets'
+import {BuildsPage} from '../../support/pages/builds'
+import {DeploymentsPage} from '../../support/pages/deployments'
 import {TokensPage} from '../../support/pages/tokens'
 
 const BUILDS = [
@@ -14,7 +18,10 @@ test.describe('CI to deployment', () => {
     // three registrations, the editor and the deployment on an emulated API are more than the default 30 seconds
     test.setTimeout(120_000)
     const tokens = new TokensPage(page)
-    const buildsCount = page.getByRole('heading', {name: /^\d+ builds?$/})
+    const builds = new BuildsPage(page)
+    const buildSets = new BuildSetsPage(page)
+    const editor = new BuildSetEditorPage(page)
+    const deployments = new DeploymentsPage(page)
     let secret = ''
     let deploymentId = ''
 
@@ -35,38 +42,32 @@ test.describe('CI to deployment', () => {
     })
 
     await test.step('TC1: the Builds page shows 3 builds', async () => {
-      await page.getByRole('link', {name: 'Builds', exact: true}).click()
-      await page.waitForURL(/\/builds$/)
+      await builds.open()
 
-      await expect(buildsCount).toHaveText('3 builds')
+      await expect(builds.count).toHaveText('3 builds')
     })
 
     await test.step('TC2: she opens a new build set and names it staging', async () => {
-      await page.getByRole('link', {name: 'Build Sets', exact: true}).click()
-      await page.waitForURL(/\/build-sets$/)
-      await page.getByTestId('build-set-add').click()
-      await page.waitForURL(/\/edit-build-set\/new$/)
-      await page.getByTestId('build-set-name-input').fill('staging')
+      await buildSets.open()
+      await buildSets.add()
+      await editor.setName('staging')
     })
 
     await test.step('TC2: she includes backend and frontend on main, latest, and the resolved panel shows backend #2 and frontend #1', async () => {
       for (const project of ['backend', 'frontend']) {
-        const row = page.getByTestId(`build-template-${project}`)
-        await row.getByTestId('project-toggle').check()
-        await row.getByTestId('template-branch-select').selectOption('main')
-        await expect(row.getByTestId('template-build-number')).toHaveValue('')
+        await editor.include(project, 'main')
+        await expect(editor.buildNumber(project)).toHaveValue('')
       }
 
-      await expect(page.getByTestId('resolved-backend')).toContainText('#2')
-      await expect(page.getByTestId('resolved-frontend')).toContainText('#1')
+      await expect(editor.resolved('backend')).toContainText('#2')
+      await expect(editor.resolved('frontend')).toContainText('#1')
     })
 
     await test.step('TC2: after saving, staging is listed under Build sets', async () => {
-      await page.getByTestId('build-set-save').click()
-      await page.getByRole('link', {name: 'Build Sets', exact: true}).click()
-      await page.waitForURL(/\/build-sets$/)
+      await editor.save()
+      await buildSets.open()
 
-      await expect(page.getByTestId('build-set-name-staging')).toBeVisible()
+      await expect(buildSets.buildSet('staging')).toBeVisible()
     })
 
     await test.step('TC3: bruh build-set resolve of staging goes to a file and bruh deployment record exits 0 and prints an id', async () => {
@@ -83,22 +84,19 @@ test.describe('CI to deployment', () => {
     })
 
     await test.step('TC3: the Deployments page shows 1 deployment', async () => {
-      await page.getByRole('link', {name: 'Deployments', exact: true}).click()
-      await page.waitForURL(/\/deployments$/)
+      await deployments.open()
 
-      await expect(page.getByRole('heading', {name: /^\d+ deployments?$/})).toHaveText('1 deployment')
+      await expect(deployments.count).toHaveText('1 deployment')
     })
 
     await test.step('TC3: its row expanded shows staging-01 with backend #2 and frontend #1, not backend #1', async () => {
-      const row = page.getByTestId('row-of-deployment').filter({has: page.getByTestId(`deployment-${deploymentId}`)})
-      await row.getByTestId(`deployment-${deploymentId}`).check()
+      await deployments.expandRow(deploymentId)
 
-      await expect(row).toContainText('staging-01')
-      const builds = row.getByTestId('build-row')
-      await expect(builds).toHaveCount(2)
-      await expect(builds.filter({hasText: 'backend'})).toContainText('#2')
-      await expect(builds.filter({hasText: 'frontend'})).toContainText('#1')
-      await expect(builds.filter({hasText: /backend[\s\S]*#1\b/})).toHaveCount(0)
+      await expect(deployments.row(deploymentId)).toContainText('staging-01')
+      await expect(deployments.rowBuilds(deploymentId)).toHaveCount(2)
+      await expect(deployments.rowBuildsOf(deploymentId, 'backend')).toContainText('#2')
+      await expect(deployments.rowBuildsOf(deploymentId, 'frontend')).toContainText('#1')
+      await expect(deployments.rowBuild(deploymentId, 'backend', 1)).toHaveCount(0)
     })
   })
 })
