@@ -78,7 +78,7 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
   `tests/smoke/` for the first steps, `tests/stack/` for checks of the system under test itself, e.g. which
   database runs or what the fake GitHub answers).
 - Import `test` and `expect` from `support/fixtures.ts`, not from `@playwright/test`. It provides:
-  - `signIn(login)`: opens `/login`, clicks the GitHub button, picks the fake user (`'alice'`, `'bob'`, `'carol'`)
+  - `signIn(login, page?)`: on the test's `page` or the one given, opens `/login`, clicks the GitHub button, picks the fake user (`'alice'`, `'bob'`, `'carol'`)
     and waits for `/home`.
   - `bruh(args, {token})`: runs the released `bruh` against the API with that Team token and returns `{exitCode, stdout, stderr}`.
   - `database`: a connection to the API's database, for checks.
@@ -87,7 +87,7 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
   fine. Never assert on IDs the API generates.
 - The tests run one at a time (`workers: 1`) until there is a database per worker.
 - Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
-- `support/pages/` holds page objects shared by journeys. `TokensPage` (`open`, `create(name)`, `revoke(name)`) is the token flow: `create` returns the secret to pass to `bruh(args, {token})`.
+- `support/pages/` holds the page objects the journeys use: one class per page, built on a `Page`, with its navigation, locators and actions (`TokensPage`, `ProjectsPage`, `BuildsPage`, `ServersPage`, `DeploymentsPage`). Specs hold steps and assertions, no locators. `TokensPage.create(name)` returns the secret to pass to `bruh(args, {token})`. A second user signs in in a browser context of their own: `signIn(login, page)` takes that context's page.
 
 ## CI
 

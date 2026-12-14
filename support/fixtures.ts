@@ -9,7 +9,7 @@ import {type FakeLogin} from './fake-github/users'
 type TestFixtures = {
   /** Automatic: every test starts with every table but flyway_schema_history empty. */
   emptyStart: void
-  /** Signs in through the UI's GitHub button as the fake GitHub's user `login`, and waits for /home. */
+  /** Signs in through the UI's GitHub button as the fake GitHub's user `login`, and waits for /home. Uses the test's `page` unless `page` is given (a second user in a browser context of their own). */
   signIn: (login: FakeLogin, page?: Page) => Promise<void>
   /** Runs the released `bruh` against the API with the Team token `token`. */
   bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
@@ -48,14 +48,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   signIn: async ({page}, use) => {
     await use(async (login, onPage) => {
-      if (onPage) {
-        throw new Error('not implemented')
-      }
-      await page.goto('/login')
-      await page.getByRole('link', {name: 'GitHub'}).click()
+      const target = onPage ?? page
+      await target.goto('/login')
+      await target.getByRole('link', {name: 'GitHub'}).click()
       // The fake GitHub's page lists one link per user (support/fake-github/stubs.ts)
-      await page.getByRole('link', {name: login, exact: true}).click()
-      await page.waitForURL(/\/home$/)
+      await target.getByRole('link', {name: login, exact: true}).click()
+      await target.waitForURL(/\/home$/)
     })
   },
 
