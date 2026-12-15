@@ -103,8 +103,35 @@ from the public build-bruh-releases, so `bruh_version` must be a release publish
 summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
 kept as the `playwright-report` artifact.
 
-`.github/workflows/checks.yml` runs `npm run typecheck` and `npm run lint -- --max-warnings 0` on pull
-requests, in the job `Typecheck and lint`. That is the check `main` requires.
+`.github/workflows/check.yml` runs on every push to `main` and every pull request (a new push to a PR cancels its
+running one). It is built from the shared stages of [build-bruh-workflows](https://github.com/esistegalaber/build-bruh-workflows)
+(its README lists each stage and its inputs), pinned to a release by its full commit SHA (`# vX.Y.Z` names the
+version); no tool version is set here. Its jobs:
+
+- `Typecheck and lint`: `npm run typecheck` and `npm run lint -- --max-warnings 0`, then the Dependency scan stage.
+- `Security`: the Security stage (Semgrep, gitleaks).
+- `Workflow lint`: the Workflow lint stage (actionlint, zizmor) on `.github/workflows`; settings, if a rule must be off,
+  in `.github/zizmor.yml` with the reason.
+
+`main` requires `Typecheck and lint`. The suite itself stays hand-started (`build.yml`).
+
+### Security checks
+
+| Check | What | Fails the run on |
+|---|---|---|
+| Semgrep CE | the whole repo (free rules `p/default` and `p/typescript`; `node_modules` is left out by default) | a finding of severity ERROR |
+| gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch; the checkout on hand-started runs | any secret |
+| Trivy `fs` | `package-lock.json`, dev dependencies included (the step sets `TRIVY_INCLUDE_DEV_DEPS`; the reason is in `check.yml`) | a HIGH or CRITICAL finding that has a fix |
+
+A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`,
+`.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. The tool versions are set only in build-bruh-workflows (its README, "Tool versions"); run a check locally with the
+image and version named there.
+
+Dependabot (`.github/dependabot.yml`) proposes updates for GitHub Actions (weekly, the shared stages included) and npm
+(monthly, minor and patch grouped, a major one PR each). Because build-bruh-workflows is private, the `github-actions`
+entry reads it through a `git` registry with the Dependabot secret `BUILD_BRUH_WORKFLOWS_TOKEN` (Settings → Secrets
+and variables → Dependabot; not an Actions secret): a fine-grained token with Contents read-only on build-bruh-workflows
+only. Renewing it and bumping the pin by hand: that README's "Moving to a new version".
 
 ## Testing other images
 

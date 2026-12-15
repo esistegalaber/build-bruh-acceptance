@@ -1,0 +1,72 @@
+# The checks, on the shared stages of esistegalaber/build-bruh-workflows (pinned to a release by its commit SHA;
+# Dependabot bumps the pin): Dependency scan (Trivy fs on package-lock.json), Security (Semgrep, gitleaks) and
+# Workflow lint (actionlint, zizmor). Local steps only this repo needs: the typecheck and the lint.
+# The suite itself runs only by hand (build.yml); main requires the job Typecheck and lint.
+# Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
+name: Check
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+
+permissions: {}
+
+# One run per ref at a time. On PRs, a new push cancels the running one: its result would be replaced anyway. On main,
+# runs queue, so two pushes to main run their checks one after the other.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Typecheck and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js (.nvmrc)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Warnings fail CI too (waitForTimeout, skipped tests, ...)
+      - name: Lint
+        run: npm run lint -- --max-warnings 0
+
+      # Trivy fs on package-lock.json alone. Every package here is a dev dependency, which Trivy skips by default, and
+      # they run in CI next to ACCEPTANCE_TOKEN: so the dev dependencies are scanned too.
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: 'true'
+        with:
+          scan-ref: package-lock.json
+
+  # Semgrep on the whole repo (the tests, the support code and the workflows; nothing here is production code),
+  # gitleaks on the commits of the run. A suppression goes only into the tool's ignore file (.semgrepignore,
+  # .gitleaksignore, .trivyignore), each entry with a comment that says why.
+  security:
+    permissions:
+      contents: read
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    with:
+      semgrep-config: p/default p/typescript
+      semgrep-paths: .
+
+  workflow-lint:
+    permissions:
+      contents: read
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
