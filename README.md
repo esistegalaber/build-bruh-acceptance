@@ -121,19 +121,17 @@ version); no tool version is set here. Its jobs:
 |---|---|---|
 | Semgrep CE | the whole repo (free rules `p/default` and `p/typescript`; `node_modules` is left out by default) | a finding of severity ERROR |
 | gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch; the checkout on hand-started runs | any secret |
-| Trivy `fs` | `package-lock.json`, dev dependencies included (every package here is a dev dependency, and they run in CI next to `ACCEPTANCE_TOKEN`; the step sets `TRIVY_INCLUDE_DEV_DEPS`) | a HIGH or CRITICAL finding that has a fix |
+| Trivy `fs` | `package-lock.json`, dev dependencies included (the step sets `TRIVY_INCLUDE_DEV_DEPS`; the reason is in `check.yml`) | a HIGH or CRITICAL finding that has a fix |
 
 A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`,
-`.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. Run a check locally with its
-Docker image, for example `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo`.
+`.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. The tool versions are set only in build-bruh-workflows (its README, "Tool versions"); run a check locally with the
+image and version named there.
 
 Dependabot (`.github/dependabot.yml`) proposes updates for GitHub Actions (weekly, the shared stages included) and npm
 (monthly, minor and patch grouped, a major one PR each). Because build-bruh-workflows is private, the `github-actions`
 entry reads it through a `git` registry with the Dependabot secret `BUILD_BRUH_WORKFLOWS_TOKEN` (Settings → Secrets
 and variables → Dependabot; not an Actions secret): a fine-grained token with Contents read-only on build-bruh-workflows
-only. When it expires, Dependabot's `github_actions` run fails with "Either the repo doesn't exist, or Dependabot
-doesn't have access to it" and bumps nothing: create a new token with the same scope and replace the secret's value.
-Until then, bump the pin by hand as that README's "Moving to a new version" says.
+only. Renewing it and bumping the pin by hand: that README's "Moving to a new version".
 
 ## Testing other images
 
