@@ -20,4 +20,5 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 - **`workers: 1` stays:** the empty start truncates every table, so a second worker would lose its data mid-test.
 - **`support/env.ts` uses getters** because `globalSetup` sets the `BB_*` variables after the module has loaded. Don't turn them into constants.
 - **The database is PostgreSQL 18 only**, named in one place, `DB_IMAGE` in `support/stack.ts`. There is no `TEST_DB`.
+- **Suppress a false positive only in the tool's ignore file** (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), each entry with a comment that says why. CI's `check.yml` is the shared stages of build-bruh-workflows pinned by commit SHA (no tool version is set here); Trivy scans dev dependencies too, as every package is one (README, "CI").
 - **Dependencies are pinned to exact versions.** Upgrade `@playwright/test` and the browsers together (`npm run browsers:install`).
