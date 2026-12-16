@@ -103,6 +103,21 @@ from the public build-bruh-releases, so `bruh_version` must be a release publish
 summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
 kept as the `playwright-report` artifact.
 
+The job `register` (the Register build stage of build-bruh-workflows) runs after every `build.yml` run that isn't
+cancelled, passed or failed, and registers a build of `build-bruh-acceptance` in Build Bruh prod, numbered like the
+run. Its data keys:
+
+| Key | Value |
+|---|---|
+| `tested.api`, `tested.ui` | the image reference with its digest (`ghcr.io/esistegalaber/build-bruh-api:main@sha256:…`); the input as given (`…:main`) if the stack never started |
+| `tested.bruh` | the version of `bruh` that ran; the input as given (`latest`) if the stack never started |
+| `result` | `passed` or `failed` |
+| the stage's own | `git.sha`, `version`, `run` (the run's page, with the report) |
+
+The resolved values come from `container-logs/tested.txt`, written by `support/stack.ts`. The repo secret
+`BRUH_TOKEN` is the Team token `build-bruh-acceptance`. Without it, or with Build Bruh down, `register` is green and
+only warns. `check.yml` registers nothing.
+
 `.github/workflows/check.yml` runs on every push to `main` and every pull request (a new push to a PR cancels its
 running one). It is built from the shared stages of [build-bruh-workflows](https://github.com/esistegalaber/build-bruh-workflows)
 (its README lists each stage and its inputs), pinned to a release by its full commit SHA (`# vX.Y.Z` names the

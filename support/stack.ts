@@ -173,12 +173,23 @@ function isRegistryReference(image: string): boolean {
   return image.includes('/') && (first.includes('.') || first.includes(':') || first === 'localhost')
 }
 
-/** Prints which images and which `bruh` were tested, and writes the same to container-logs/images.md. */
+/**
+ * Prints which images and which `bruh` were tested, and writes the same to container-logs/images.md. Also writes
+ * container-logs/tested.txt, one `tested.*=value` line per key, which build.yml registers in Build Bruh.
+ */
 function reportImages(): void {
+  const bruhVersion = versionOf(env.bruhBinary)
   const lines = [env.apiImage, env.uiImage, GITHUB_IMAGE, DB_IMAGE].map(image => `- \`${image}\`: \`${digestOf(image)}\``)
-  const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${versionOf(env.bruhBinary)}\``, ''].join('\n')
+  const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${bruhVersion}\``, ''].join('\n')
   console.log(report)
   writeFileSync(path.join(outDir, 'images.md'), report)
+  const tested = [
+    `tested.api=${env.apiImage}@${digestOf(env.apiImage)}`,
+    `tested.ui=${env.uiImage}@${digestOf(env.uiImage)}`,
+    `tested.bruh=${bruhVersion.split('\n')[0]}`,
+    '',
+  ].join('\n')
+  writeFileSync(path.join(outDir, 'tested.txt'), tested)
 }
 
 /** The registry digest of a pulled image, or the local image ID for an image that was never pushed. */
