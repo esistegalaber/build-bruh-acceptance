@@ -10,6 +10,7 @@ export const stackEnv = {
   dbHost: 'BB_DB_HOST',
   dbPort: 'BB_DB_PORT',
   bruhBinary: 'BB_BRUH_BINARY',
+  mcpUrl: 'BB_MCP_URL',
 } as const
 
 const variable = (name: string): string | undefined => process.env[name] || undefined
@@ -52,6 +53,10 @@ export const env = {
   /** The fake GitHub's address from the host (WireMock's admin API and the authorize page). */
   get githubUrl(): string {
     return started(stackEnv.githubUrl)
+  },
+  /** The MCP server, for the `mcp` fixture and direct calls from tests. */
+  get mcpUrl(): string {
+    return started(stackEnv.mcpUrl)
   },
   /** The `bruh` binary the stack resolved: `BRUH_BINARY` or the downloaded release. */
   get bruhBinary(): string {
