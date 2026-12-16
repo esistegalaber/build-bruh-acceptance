@@ -49,7 +49,7 @@ jobs:
 
       # Trivy fs on package-lock.json alone. Every package here is a dev dependency, which Trivy skips by default, and
       # they run in CI next to ACCEPTANCE_TOKEN: so the dev dependencies are scanned too.
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
         env:
           TRIVY_INCLUDE_DEV_DEPS: 'true'
         with:
@@ -61,7 +61,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
     with:
       semgrep-config: p/default p/typescript
       semgrep-paths: .
@@ -69,4 +69,4 @@ jobs:
   workflow-lint:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0

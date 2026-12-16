@@ -29,6 +29,8 @@ jobs:
     name: Acceptance tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tested: ${{ steps.tested.outputs.tested }}
     env:
       API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}
       UI_IMAGE: ghcr.io/esistegalaber/build-bruh-ui:${{ inputs.ui_tag || 'main' }}
@@ -67,6 +69,24 @@ jobs:
       - name: Acceptance tests
         run: npx playwright test
 
+      # What the register job registers: first the inputs as given (all there is when the stack never started), then
+      # the resolved values support/stack.ts wrote (image references with digests, the version of bruh); the stage
+      # keeps the last value per key. The inputs reach the script through env, never through ${{ }} in it.
+      - name: What was tested
+        id: tested
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo 'tested<<TESTED_EOF'
+            echo "tested.api=$API_IMAGE"
+            echo "tested.ui=$UI_IMAGE"
+            echo "tested.bruh=$BRUH_VERSION"
+            if [ -f container-logs/tested.txt ]; then
+              cat container-logs/tested.txt
+            fi
+            echo 'TESTED_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       # "A run names what it tested": the image references and digests support/stack.ts wrote
       - name: Images under test
         if: ${{ !cancelled() && hashFiles('container-logs/images.md') != '' }}
@@ -82,3 +102,18 @@ jobs:
             playwright-report/
             container-logs/
           retention-days: 14
+
+  # Registers the run as a build of build-bruh-acceptance in Build Bruh (the shared stage of build-bruh-workflows,
+  # which only warns when the token is missing or Build Bruh is down). A failed run registers too, with result=failed.
+  register:
+    name: Register build
+    needs: acceptance
+    if: ${{ !cancelled() }}
+    permissions: {}
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/register-build.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    with:
+      data: |
+        ${{ needs.acceptance.outputs.tested }}
+        result=${{ needs.acceptance.result == 'success' && 'passed' || 'failed' }}
+    secrets:
+      BRUH_TOKEN: ${{ secrets.BRUH_TOKEN }}
