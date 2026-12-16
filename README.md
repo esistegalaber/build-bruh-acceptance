@@ -13,15 +13,15 @@ needed with `BRUH_BINARY`). No `gh`, no token for that, no checkouts of the othe
 2. `docker login ghcr.io` (a token with `read:packages`): the images are private. Not needed for images you built yourself.
 3. `npm test`
 
-`npm test` starts the published images of the API and the UI (`main` by default), a fake GitHub
+`npm test` starts the published images of the API, the MCP server and the UI (`main` by default), a fake GitHub
 ([WireMock](https://wiremock.org)) and a throwaway database (PostgreSQL 18) with
 [Testcontainers](https://node.testcontainers.org), on their own network, and runs the tests in Chromium. The API
 is pointed at the fake GitHub with environment variables only: no real provider is called. It also resolves
 `bruh`, the CLI (see below). Before **each** test it empties every table of the database but
 `flyway_schema_history`: a test starts with no data at all and creates what it needs. Afterwards the containers
 are removed. Your local database and any dev servers you run are not touched. At the start it prints which images
-and which `bruh` it tests, with their digests and version; the API's, the UI's and the fake GitHub's logs go to
-`container-logs/`.
+and which `bruh` it tests, with their digests and version; the API's, the MCP server's, the UI's and the fake
+GitHub's logs go to `container-logs/`.
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
@@ -44,6 +44,7 @@ A hand-started CI run runs the suite once, in the job `Acceptance tests`.
 |---|---|---|
 | `API_IMAGE` | `ghcr.io/esistegalaber/build-bruh-api:main` | The API image `npm test` runs |
 | `UI_IMAGE` | `ghcr.io/esistegalaber/build-bruh-ui:main` | The UI image `npm test` runs |
+| `MCP_IMAGE` | `ghcr.io/esistegalaber/build-bruh-mcp:main` | The MCP server image `npm test` runs |
 | `BRUH_BINARY` | none | A `bruh` binary to use, e.g. one you built from build-bruh-cli; nothing is downloaded |
 | `BRUH_VERSION` | `latest` | Without `BRUH_BINARY`: the build-bruh-releases release of `bruh` to download (`v0.9.0` or `0.9.0`); `latest` is the highest published `bruh-vX.Y.Z` |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `build_bruh` ×3 | The credentials of the throwaway database |
@@ -96,10 +97,10 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
 ## CI
 
 `.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API,
-one for the UI and a `bruh_version`, `latest` by default): it checks out only this repo, logs in to ghcr.io and runs
-`npx playwright test` against the published images. The repo secret `ACCEPTANCE_TOKEN`, a classic personal access
-token with `read:packages`, is only the ghcr.io login (the images are private); `bruh` is downloaded anonymously
-from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
+one for the UI, `mcp_tag` for the MCP server and a `bruh_version`, `latest` by default): it checks out only
+this repo, logs in to ghcr.io and runs `npx playwright test` against the published images. The repo secret
+`ACCEPTANCE_TOKEN`, a classic personal access token with `read:packages`, is only the ghcr.io login (the
+images are private); `bruh` is downloaded anonymously from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
 summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
 kept as the `playwright-report` artifact.
 
@@ -109,7 +110,7 @@ run. Its data keys:
 
 | Key | Value |
 |---|---|
-| `tested.api`, `tested.ui` | the image reference with its digest (`ghcr.io/esistegalaber/build-bruh-api:main@sha256:…`); the input as given (`…:main`) if the stack never started |
+| `tested.api`, `tested.ui`, `tested.mcp` | the image reference with its digest (`ghcr.io/esistegalaber/build-bruh-api:main@sha256:…`); the input as given (`…:main`) if the stack never started |
 | `tested.bruh` | the version of `bruh` that ran; the input as given (`latest`) if the stack never started |
 | `result` | `passed` or `failed` |
 | the stage's own | `git.sha`, `version`, `run` (the run's page, with the report) |
@@ -150,16 +151,18 @@ only. Renewing it and bumping the pin by hand: that README's "Moving to a new ve
 
 ## Testing other images
 
-The suite runs against the images of the API and the UI that you name; the default is `main` for both.
+The suite runs against the images of the API, the UI and the MCP server that you name; the default is `main`
+for all.
 
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
 ```bash
-gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f bruh_version=v0.9.0
+gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f mcp_tag=0.9.0 -f bruh_version=v0.9.0
 ```
 
-Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (and optionally a published `bruh` release). Leave one at `main` to
-test a single image against the other project's `main`.
+Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (`mcp_tag` included, and
+optionally a published `bruh` release). Leave one at `main` to test a single image against the other
+project's `main`.
 
 **Locally:**
 

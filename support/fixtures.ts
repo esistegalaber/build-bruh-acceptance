@@ -1,10 +1,12 @@
 // Specs import `test` and `expect` from here, not from @playwright/test. Shared helpers are fixtures, so a spec
 // asks for what it needs: `async ({signIn, bruh}) => ...`.
 import {test as base, expect, type Page} from '@playwright/test'
+import {type CallToolResult} from '@modelcontextprotocol/sdk/types.js'
 import {type BruhResult, runBruh} from './bruh'
 import {connectToDatabase, type DatabaseConnection, emptyDatabase} from './database'
 import {env} from './env'
 import {type FakeLogin} from './fake-github/users'
+import {callTool} from './mcp'
 
 type TestFixtures = {
   /** Automatic: every test starts with every table but flyway_schema_history empty. */
@@ -13,6 +15,8 @@ type TestFixtures = {
   signIn: (login: FakeLogin, page?: Page) => Promise<void>
   /** Runs the released `bruh` against the API with the Team token `token`. */
   bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
+  /** Calls the MCP server's tool `tool` with the Team token `token`; a tool error has `isError: true`. */
+  mcp: (tool: string, args: Record<string, unknown>, options: {token: string}) => Promise<CallToolResult>
 }
 
 type WorkerFixtures = {
@@ -60,6 +64,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   // eslint-disable-next-line no-empty-pattern
   bruh: async ({}, use) => {
     await use((args, {token}) => runBruh(env.bruhBinary, args, {url: env.apiUrl, token}))
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  mcp: async ({}, use) => {
+    await use((tool, args, {token}) => callTool(env.mcpUrl, tool, args, {token}))
   },
 })
 

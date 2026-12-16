@@ -1,11 +1,12 @@
 // Playwright's globalSetup: starts the system under test from Docker images before the tests and stops it
 // afterwards (the returned function is Playwright's teardown).
 //
-// The database (PostgreSQL 18), a fake GitHub (WireMock), the API and the UI run on their own Docker network, in
-// this order, mapped to host ports. The fake GitHub answers the API's sign-in calls; the browser reaches its
-// authorize page on its mapped port. The API's callback address must be the browser's (the UI's), so the UI's
-// host port is reserved first and the API starts with it. The URLs, the database port and the `bruh` binary
-// reach the tests through process.env: Playwright starts the workers after globalSetup, so they inherit them.
+// The database (PostgreSQL 18), a fake GitHub (WireMock), the API, the MCP server and the UI run on their own
+// Docker network, in this order, mapped to host ports. The fake GitHub answers the API's sign-in calls; the
+// browser reaches its authorize page on its mapped port. The API's callback address must be the browser's (the
+// UI's), so the UI's host port is reserved first and the API starts with it. The URLs, the database port and
+// the `bruh` binary reach the tests through process.env: Playwright starts the workers after globalSetup, so
+// they inherit them.
 import {execFileSync} from 'node:child_process'
 import {createWriteStream, mkdirSync, writeFileSync} from 'node:fs'
 import net from 'node:net'
@@ -37,7 +38,7 @@ const DB_IMAGE = 'postgres:18'
 const GITHUB_IMAGE = 'wiremock/wiremock:3.13.2'
 /** The port PostgreSQL listens on inside the network (the API's URL, the mapped host port). */
 const DB_PORT = 5432
-/** The port the fake GitHub, the API and the UI listen on inside the network. */
+/** The port the fake GitHub, the API, the MCP server and the UI listen on inside the network. */
 const APP_PORT = 8080
 /** The images are amd64 only (build-bruh-api#28, build-bruh-ui#86); on Apple Silicon they run emulated. */
 const PLATFORM = 'linux/amd64'
@@ -115,6 +116,14 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
       .start()
     started.push(api)
 
+    const mcp = await fromImage(env.mcpImage, 'mcp')
+      .withNetwork(network)
+      .withEnvironment({BRUH_API_URL: `http://api:${APP_PORT}`})
+      .withExposedPorts(APP_PORT)
+      .withWaitStrategy(Wait.forHttp('/actuator/health', APP_PORT).forStatusCode(200))
+      .start()
+    started.push(mcp)
+
     const ui = await fromImage(env.uiImage, 'ui')
       .withNetwork(network)
       .withEnvironment({BUILDZ_API: 'api'})
@@ -126,6 +135,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     process.env[stackEnv.baseUrl] = uiUrl
     process.env[stackEnv.apiUrl] = `http://${api.getHost()}:${api.getMappedPort(APP_PORT)}`
     process.env[stackEnv.githubUrl] = githubUrl
+    process.env[stackEnv.mcpUrl] = `http://${mcp.getHost()}:${mcp.getMappedPort(APP_PORT)}`
     process.env[stackEnv.dbHost] = db.getHost()
     process.env[stackEnv.dbPort] = String(db.getMappedPort(DB_PORT))
     process.env[stackEnv.bruhBinary] = bruh
@@ -138,9 +148,9 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
 }
 
 /**
- * A container from the API's or the UI's image. Registry references (`ghcr.io/...`) are always pulled,
- * because tags like `main` move; local ones (`build-bruh-ui:dev`) are used as they are. Its log goes to
- * container-logs/<name>.log, which also explains a container that never gets ready.
+ * A container from the API's, the MCP server's or the UI's image. Registry references (`ghcr.io/...`) are
+ * always pulled, because tags like `main` move; local ones (`build-bruh-ui:dev`) are used as they are. Its
+ * log goes to container-logs/<name>.log, which also explains a container that never gets ready.
  */
 function fromImage(image: string, name: string): GenericContainer {
   return new GenericContainer(image)
@@ -179,7 +189,8 @@ function isRegistryReference(image: string): boolean {
  */
 function reportImages(): void {
   const bruhVersion = versionOf(env.bruhBinary)
-  const digests = new Map([env.apiImage, env.uiImage, GITHUB_IMAGE, DB_IMAGE].map(image => [image, digestOf(image)]))
+  const images = [env.apiImage, env.uiImage, env.mcpImage, GITHUB_IMAGE, DB_IMAGE]
+  const digests = new Map(images.map(image => [image, digestOf(image)]))
   const lines = [...digests].map(([image, digest]) => `- \`${image}\`: \`${digest}\``)
   const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${bruhVersion}\``, ''].join('\n')
   console.log(report)
@@ -187,6 +198,7 @@ function reportImages(): void {
   const tested = [
     `tested.api=${env.apiImage}@${digests.get(env.apiImage)}`,
     `tested.ui=${env.uiImage}@${digests.get(env.uiImage)}`,
+    `tested.mcp=${env.mcpImage}@${digests.get(env.mcpImage)}`,
     `tested.bruh=${bruhVersion.split('\n')[0]}`,
     '',
   ].join('\n')
