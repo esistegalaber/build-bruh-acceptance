@@ -179,13 +179,14 @@ function isRegistryReference(image: string): boolean {
  */
 function reportImages(): void {
   const bruhVersion = versionOf(env.bruhBinary)
-  const lines = [env.apiImage, env.uiImage, GITHUB_IMAGE, DB_IMAGE].map(image => `- \`${image}\`: \`${digestOf(image)}\``)
+  const digests = new Map([env.apiImage, env.uiImage, GITHUB_IMAGE, DB_IMAGE].map(image => [image, digestOf(image)]))
+  const lines = [...digests].map(([image, digest]) => `- \`${image}\`: \`${digest}\``)
   const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${bruhVersion}\``, ''].join('\n')
   console.log(report)
   writeFileSync(path.join(outDir, 'images.md'), report)
   const tested = [
-    `tested.api=${env.apiImage}@${digestOf(env.apiImage)}`,
-    `tested.ui=${env.uiImage}@${digestOf(env.uiImage)}`,
+    `tested.api=${env.apiImage}@${digests.get(env.apiImage)}`,
+    `tested.ui=${env.uiImage}@${digests.get(env.uiImage)}`,
     `tested.bruh=${bruhVersion.split('\n')[0]}`,
     '',
   ].join('\n')
