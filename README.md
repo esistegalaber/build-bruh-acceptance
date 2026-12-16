@@ -20,8 +20,8 @@ is pointed at the fake GitHub with environment variables only: no real provider 
 `bruh`, the CLI (see below). Before **each** test it empties every table of the database but
 `flyway_schema_history`: a test starts with no data at all and creates what it needs. Afterwards the containers
 are removed. Your local database and any dev servers you run are not touched. At the start it prints which images
-and which `bruh` it tests, with their digests and version; the API's, the MCP server's, the UI's and the fake GitHub's logs go to
-`container-logs/`.
+and which `bruh` it tests, with their digests and version; the API's, the MCP server's, the UI's and the fake
+GitHub's logs go to `container-logs/`.
 
 The images are amd64 only. On Apple Silicon they run emulated: it works, the API just starts slower.
 
@@ -97,10 +97,10 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
 ## CI
 
 `.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API,
-one for the UI, `mcp_tag` for the MCP server and a `bruh_version`, `latest` by default): it checks out only this repo, logs in to ghcr.io and runs
-`npx playwright test` against the published images. The repo secret `ACCEPTANCE_TOKEN`, a classic personal access
-token with `read:packages`, is only the ghcr.io login (the images are private); `bruh` is downloaded anonymously
-from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
+one for the UI, `mcp_tag` for the MCP server and a `bruh_version`, `latest` by default): it checks out only
+this repo, logs in to ghcr.io and runs `npx playwright test` against the published images. The repo secret
+`ACCEPTANCE_TOKEN`, a classic personal access token with `read:packages`, is only the ghcr.io login (the
+images are private); `bruh` is downloaded anonymously from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
 summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
 kept as the `playwright-report` artifact.
 
@@ -151,7 +151,8 @@ only. Renewing it and bumping the pin by hand: that README's "Moving to a new ve
 
 ## Testing other images
 
-The suite runs against the images of the API, the UI and the MCP server that you name; the default is `main` for all.
+The suite runs against the images of the API, the UI and the MCP server that you name; the default is `main`
+for all.
 
 **In CI** (the run shows on the Actions tab, with the report as an artifact):
 
@@ -159,8 +160,9 @@ The suite runs against the images of the API, the UI and the MCP server that you
 gh workflow run build.yml -R esistegalaber/build-bruh-acceptance -f api_tag=sha-abc1234 -f ui_tag=1.2.0 -f mcp_tag=0.9.0 -f bruh_version=v0.9.0
 ```
 
-Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (`mcp_tag` included, and optionally a published `bruh` release). Leave one at `main` to
-test a single image against the other project's `main`.
+Or on GitHub: Actions → "Acceptance tests" → Run workflow, and enter the tags (`mcp_tag` included, and
+optionally a published `bruh` release). Leave one at `main` to test a single image against the other
+project's `main`.
 
 **Locally:**
 

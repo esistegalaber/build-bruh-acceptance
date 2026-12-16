@@ -57,7 +57,7 @@ export const env = {
   get githubUrl(): string {
     return started(stackEnv.githubUrl)
   },
-  /** The MCP server, for the `mcp` fixture and direct calls from tests. */
+  /** The MCP server, for the `mcp` fixture. */
   get mcpUrl(): string {
     return started(stackEnv.mcpUrl)
   },

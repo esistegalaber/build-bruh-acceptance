@@ -15,7 +15,7 @@ type TestFixtures = {
   signIn: (login: FakeLogin, page?: Page) => Promise<void>
   /** Runs the released `bruh` against the API with the Team token `token`. */
   bruh: (args: string[], options: {token: string}) => Promise<BruhResult>
-  /** Calls the MCP server's tool `tool` with the Team token `token` and returns its result (a tool error has `isError: true`). */
+  /** Calls the MCP server's tool `tool` with the Team token `token`; a tool error has `isError: true`. */
   mcp: (tool: string, args: Record<string, unknown>, options: {token: string}) => Promise<CallToolResult>
 }
 

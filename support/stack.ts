@@ -2,10 +2,11 @@
 // afterwards (the returned function is Playwright's teardown).
 //
 // The database (PostgreSQL 18), a fake GitHub (WireMock), the API, the MCP server and the UI run on their own
-// Docker network, in this order, mapped to host ports. The fake GitHub answers the API's sign-in calls; the browser reaches its
-// authorize page on its mapped port. The API's callback address must be the browser's (the UI's), so the UI's
-// host port is reserved first and the API starts with it. The URLs, the database port and the `bruh` binary
-// reach the tests through process.env: Playwright starts the workers after globalSetup, so they inherit them.
+// Docker network, in this order, mapped to host ports. The fake GitHub answers the API's sign-in calls; the
+// browser reaches its authorize page on its mapped port. The API's callback address must be the browser's (the
+// UI's), so the UI's host port is reserved first and the API starts with it. The URLs, the database port and
+// the `bruh` binary reach the tests through process.env: Playwright starts the workers after globalSetup, so
+// they inherit them.
 import {execFileSync} from 'node:child_process'
 import {createWriteStream, mkdirSync, writeFileSync} from 'node:fs'
 import net from 'node:net'
@@ -147,9 +148,9 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
 }
 
 /**
- * A container from the API's, the MCP server's or the UI's image. Registry references (`ghcr.io/...`) are always pulled,
- * because tags like `main` move; local ones (`build-bruh-ui:dev`) are used as they are. Its log goes to
- * container-logs/<name>.log, which also explains a container that never gets ready.
+ * A container from the API's, the MCP server's or the UI's image. Registry references (`ghcr.io/...`) are
+ * always pulled, because tags like `main` move; local ones (`build-bruh-ui:dev`) are used as they are. Its
+ * log goes to container-logs/<name>.log, which also explains a container that never gets ready.
  */
 function fromImage(image: string, name: string): GenericContainer {
   return new GenericContainer(image)
@@ -188,7 +189,8 @@ function isRegistryReference(image: string): boolean {
  */
 function reportImages(): void {
   const bruhVersion = versionOf(env.bruhBinary)
-  const digests = new Map([env.apiImage, env.uiImage, env.mcpImage, GITHUB_IMAGE, DB_IMAGE].map(image => [image, digestOf(image)]))
+  const images = [env.apiImage, env.uiImage, env.mcpImage, GITHUB_IMAGE, DB_IMAGE]
+  const digests = new Map(images.map(image => [image, digestOf(image)]))
   const lines = [...digests].map(([image, digest]) => `- \`${image}\`: \`${digest}\``)
   const report = ['### Images under test', '', ...lines, `- \`bruh\`: \`${bruhVersion}\``, ''].join('\n')
   console.log(report)

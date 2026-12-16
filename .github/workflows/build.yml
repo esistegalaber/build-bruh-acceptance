@@ -20,10 +20,10 @@ on:
 permissions:
   contents: read
 
-# Runs the suite against the published images of the API, the UI and the MCP server: support/stack.ts starts them, a fake GitHub
-# and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest), and downloads the
-# released bruh from the public build-bruh-releases, anonymously. No checkout of the other repos, no JDK. The
-# database is PostgreSQL 18.
+# Runs the suite against the published images of the API, the UI and the MCP server: support/stack.ts starts
+# them, a fake GitHub and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest),
+# and downloads the released bruh from the public build-bruh-releases, anonymously. No checkout of the other
+# repos, no JDK. The database is PostgreSQL 18.
 # The secret ACCEPTANCE_TOKEN is a classic PAT with read:packages (repo is no longer needed): it logs in to ghcr.io
 # only (the images are private).
 # Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
