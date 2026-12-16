@@ -32,6 +32,9 @@ export const env = {
   get uiImage(): string {
     return variable('UI_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-ui:main'
   },
+  get mcpImage(): string {
+    return variable('MCP_IMAGE') ?? 'ghcr.io/esistegalaber/build-bruh-mcp:main'
+  },
 
   /** A `bruh` binary to use instead of downloading a release. */
   get bruhBinaryOverride(): string | undefined {

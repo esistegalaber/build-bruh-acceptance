@@ -1,7 +1,7 @@
 name: Acceptance tests
 
 on:
-  # Only by hand, optionally against other images of the API and the UI
+  # Only by hand, optionally against other images of the API, the UI and the MCP server
   workflow_dispatch:
     inputs:
       api_tag:
@@ -10,6 +10,9 @@ on:
       ui_tag:
         description: 'build-bruh-ui image tag: main, sha-<7> or a release X.Y.Z'
         default: main
+      mcp_tag:
+        description: 'build-bruh-mcp image tag: main, sha-<7> or a release X.Y.Z'
+        default: main
       bruh_version:
         description: 'a published release of bruh in build-bruh-releases: latest or a tag such as v0.9.0'
         default: latest
@@ -17,7 +20,7 @@ on:
 permissions:
   contents: read
 
-# Runs the suite against the published images of the API and the UI: support/stack.ts starts them, a fake GitHub
+# Runs the suite against the published images of the API, the UI and the MCP server: support/stack.ts starts them, a fake GitHub
 # and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest), and downloads the
 # released bruh from the public build-bruh-releases, anonymously. No checkout of the other repos, no JDK. The
 # database is PostgreSQL 18.
@@ -34,6 +37,7 @@ jobs:
     env:
       API_IMAGE: ghcr.io/esistegalaber/build-bruh-api:${{ inputs.api_tag || 'main' }}
       UI_IMAGE: ghcr.io/esistegalaber/build-bruh-ui:${{ inputs.ui_tag || 'main' }}
+      MCP_IMAGE: ghcr.io/esistegalaber/build-bruh-mcp:${{ inputs.mcp_tag || 'main' }}
       BRUH_VERSION: ${{ inputs.bruh_version || 'latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,6 +84,7 @@ jobs:
             echo 'tested<<TESTED_EOF'
             echo "tested.api=$API_IMAGE"
             echo "tested.ui=$UI_IMAGE"
+            echo "tested.mcp=$MCP_IMAGE"
             echo "tested.bruh=$BRUH_VERSION"
             if [ -f container-logs/tested.txt ]; then
               cat container-logs/tested.txt
@@ -92,7 +97,7 @@ jobs:
         if: ${{ !cancelled() && hashFiles('container-logs/images.md') != '' }}
         run: cat container-logs/images.md >> "$GITHUB_STEP_SUMMARY"
 
-      # The report, plus the API's and the UI's logs (container-logs/)
+      # The report, plus the API's, the MCP server's and the UI's logs (container-logs/)
       - name: Keep the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
