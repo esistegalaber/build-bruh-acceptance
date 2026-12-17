@@ -180,3 +180,7 @@ Which states can be tested:
 
 An unmerged change can only be tested locally, from an image you built yourself and pass by name, e.g.
 `UI_IMAGE=build-bruh-ui:dev npm test`.
+
+## Licence
+
+MIT, see `LICENSE`.
