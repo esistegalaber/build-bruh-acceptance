@@ -48,7 +48,7 @@ jobs:
         run: npm run lint -- --max-warnings 0
 
       # Trivy fs on package-lock.json alone. Every package here is a dev dependency, which Trivy skips by default, and
-      # they run in CI next to ACCEPTANCE_TOKEN: so the dev dependencies are scanned too.
+      # they run in CI next to BRUH_TOKEN: so the dev dependencies are scanned too.
       - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
         env:
           TRIVY_INCLUDE_DEV_DEPS: 'true'

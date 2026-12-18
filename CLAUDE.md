@@ -4,7 +4,7 @@ Acceptance tests for Build Bruh: Playwright (TypeScript) drives the UI against t
 
 ## Gotchas
 
-- **`npm test` uses throwaway containers** (database, fake GitHub, API, MCP server, UI) and is always safe; it never touches your local stack. It needs a `docker login ghcr.io` and internet access for `bruh` (or `BRUH_BINARY`); no `gh`, no token for `bruh`.
+- **`npm test` uses throwaway containers** (database, fake GitHub, API, MCP server, UI) and is always safe; it never touches your local stack. It needs internet access to pull the public images and for `bruh` (or `BRUH_BINARY`); no `gh`, no token for `bruh`.
 - **Run `npm run typecheck` and `npm run lint` after every change.** Playwright doesn't type-check, and the lint catches a missing `await`. CI fails on warnings too.
 - **Import `test` and `expect` from `support/fixtures.ts`**, never from `@playwright/test`.
 - **Sign in with the `signIn(login)` fixture** as one of the fixed fake GitHub users in `support/fake-github/users.ts` (`alice`: `acme`, `bob`: `globex`, `carol`: both). It is the one source of the WireMock stubs: a new user is one entry there. The code of the sign-in is the login, so the stubs are stateless and need no reset.

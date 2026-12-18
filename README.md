@@ -10,8 +10,7 @@ Needs Node (`.nvmrc`) and Docker, and internet access to download `bruh` from th
 needed with `BRUH_BINARY`). No `gh`, no token for that, no checkouts of the other projects, no JDK.
 
 1. Install: `nvm use`, `npm ci`, then `npm run browsers:install` (once, downloads Chromium).
-2. `docker login ghcr.io` (a token with `read:packages`): the images are private. Not needed for images you built yourself.
-3. `npm test`
+2. `npm test`
 
 `npm test` starts the published images of the API, the MCP server and the UI (`main` by default), a fake GitHub
 ([WireMock](https://wiremock.org)) and a throwaway database (PostgreSQL 18) with
@@ -98,9 +97,8 @@ authorize page lists a link per user. Nothing needs resetting between tests. A n
 
 `.github/workflows/build.yml` runs the suite only by hand (`workflow_dispatch`, with an image tag for the API,
 one for the UI, `mcp_tag` for the MCP server and a `bruh_version`, `latest` by default): it checks out only
-this repo, logs in to ghcr.io and runs `npx playwright test` against the published images. The repo secret
-`ACCEPTANCE_TOKEN`, a classic personal access token with `read:packages`, is only the ghcr.io login (the
-images are private); `bruh` is downloaded anonymously from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
+this repo and runs `npx playwright test` against the published images, which are public: no ghcr.io login and no
+secret for them. `bruh` is downloaded anonymously from the public build-bruh-releases, so `bruh_version` must be a release published there (`publish.sh`). The job
 summary names the images with their digests and the version of `bruh`. The HTML report and `container-logs/` are
 kept as the `playwright-report` artifact.
 
