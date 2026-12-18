@@ -8,6 +8,9 @@ import {env} from './env'
 /** Where the public releases of `bruh` live: build-bruh-cli publishes it itself (tags `vX.Y.Z`). */
 const RELEASES_REPOSITORY = 'esistegalaber/build-bruh-cli'
 
+/** A release tag: `vX.Y.Z`. */
+const VERSION_TAG = /^v\d+\.\d+\.\d+$/
+
 /** What a `bruh` run printed. */
 export type BruhResult = {exitCode: number; stdout: string; stderr: string}
 
@@ -46,11 +49,11 @@ export function releaseTag(version: string): string {
   if (version === 'latest') {
     return version
   }
-  const match = /^v?(\d+\.\d+\.\d+)$/.exec(version)
-  if (!match) {
+  const tag = /^\d/.test(version) ? `v${version}` : version
+  if (!VERSION_TAG.test(tag)) {
     throw new Error(`BRUH_VERSION ${version} is neither latest nor a version such as v0.9.0`)
   }
-  return `v${match[1]}`
+  return tag
 }
 
 /** The URL `latest` is resolved through: the latest release of build-bruh-cli (GitHub skips drafts and pre-releases). */
@@ -75,7 +78,7 @@ async function get(url: string, init?: RequestInit): Promise<Response> {
 async function latestPublishedTag(): Promise<string> {
   const response = await get(latestReleaseUrl(), {headers: {Accept: 'application/vnd.github+json'}})
   const {tag_name: tag} = (await response.json()) as {tag_name?: string}
-  if (!tag || !/^v\d+\.\d+\.\d+$/.test(tag)) {
+  if (!tag || !VERSION_TAG.test(tag)) {
     throw new Error(`${latestReleaseUrl()} names no release vX.Y.Z (tag_name ${tag}): set BRUH_BINARY to a bruh you built`)
   }
   return tag
