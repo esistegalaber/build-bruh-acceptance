@@ -1,22 +1,11 @@
 # Keeps dependencies up to date with pull requests.
 version: 2
 
-registries:
-  # Dependabot can't read the private build-bruh-workflows without a token. The Dependabot secret
-  # BUILD_BRUH_WORKFLOWS_TOKEN (README, "CI") is a fine-grained token with Contents read-only on that repo.
-  github-workflows:
-    type: git
-    url: https://github.com
-    username: x-access-token
-    password: ${{secrets.BUILD_BRUH_WORKFLOWS_TOKEN}}
-
 updates:
   # The SHA-pinned actions and stages in .github/workflows: Dependabot opens a PR with the new commit SHA
   # (and updates the version comment) when one releases a new version.
   - package-ecosystem: github-actions
     directory: /
-    registries:
-      - github-workflows
     schedule:
       interval: weekly
     # A new release waits a week before it is proposed (zizmor's dependabot-cooldown)
