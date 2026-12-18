@@ -14,7 +14,7 @@ on:
         description: 'build-bruh-mcp image tag: main, sha-<7> or a release X.Y.Z'
         default: main
       bruh_version:
-        description: 'a published release of bruh in build-bruh-releases: latest or a tag such as v0.9.0'
+        description: 'a release of bruh in build-bruh-cli: latest or a tag such as v0.9.0'
         default: latest
 
 permissions:
@@ -22,7 +22,7 @@ permissions:
 
 # Runs the suite against the published images of the API, the UI and the MCP server: support/stack.ts starts
 # them, a fake GitHub and a throwaway database with Testcontainers (Docker is preinstalled on ubuntu-latest),
-# and downloads the released bruh from the public build-bruh-releases, anonymously. No checkout of the other
+# and downloads the released bruh from the public releases of build-bruh-cli, anonymously. No checkout of the other
 # repos, no JDK. The database is PostgreSQL 18. The images are public: no ghcr.io login, no secret for them.
 # Actions are pinned to full commit SHAs (a tag can be moved to other code); the comment names the version.
 jobs:
@@ -106,7 +106,7 @@ jobs:
     needs: acceptance
     if: ${{ !cancelled() }}
     permissions: {}
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/register-build.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/register-build.yml@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
     with:
       data: |
         ${{ needs.acceptance.outputs.tested }}
