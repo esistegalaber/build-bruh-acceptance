@@ -82,6 +82,11 @@ function compareVersions(a: number[], b: number[]): number {
   return i === -1 ? 0 : a[i] - b[i]
 }
 
+/** The URL `latest` is resolved through. */
+export function latestReleaseUrl(): string {
+  throw new Error('not implemented')
+}
+
 /** The public download URL of a release asset. */
 export function assetUrl(tag: string, file: string): string {
   return `https://github.com/${RELEASES_REPOSITORY}/releases/download/${tag}/${file}`
